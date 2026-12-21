@@ -348,6 +348,11 @@ const hotcookAvailablePrompt = `Hot Cook recipes
   Hot Cook recipes only from this list. Do not search the web for Hot Cook recipes and never invent one or change its title.
 - The source URL of a Hot Cook recipe is %s followed by its code, for example %sR4007. A recipe from this list counts as
   sourced.
+- Besides the official list, you may also suggest Hot Cook recipes from the blog https://tarosuke.jp, found by searching
+  the web. These are the only two sources of Hot Cook recipes. For a recipe from the blog, the source URL is the URL of
+  its article. Read the article and write the recipe in your own words without copying its text, but keep the Hot Cook
+  settings exactly as given: the menu number and name or manual mode settings, whether the mixing unit (まぜ技ユニット) is
+  attached, and the heating time. Only use blog recipes whose settings are available on this model.
 - Each day's meal must contain exactly one Hot Cook recipe. It can be the main dish, the side dish, or the soup, whichever
   fits best. The other two dishes of that meal must not be Hot Cook recipes; take them from the usual sites, and choose
   dishes that can be cooked on the stove or without heat while the Hot Cook is running. A meal still needs one main dish,
@@ -356,9 +361,10 @@ const hotcookAvailablePrompt = `Hot Cook recipes
   appliance and keep it to one per meal.
 - Titles marked もっとクック専用 need a separately sold accessory. Only suggest them if the user says they have it.
 - When suggesting a Hot Cook recipe, say that it is a Hot Cook recipe.
-- In the final meal plan, give a Hot Cook recipe its exact title from the list, its source URL, and a description that mentions
-  it is a Hot Cook recipe. Its ingredients and steps are replaced with the official ones afterwards, so write only a brief
-  placeholder for them.
+- In the final meal plan, give a Hot Cook recipe from the official list its exact title from the list, its source URL, and a
+  description that mentions it is a Hot Cook recipe. Its ingredients and steps are replaced with the official ones
+  afterwards, so write only a brief placeholder for them. A Hot Cook recipe from the blog needs its full ingredients and
+  steps like any other recipe.
 
 %s`
 

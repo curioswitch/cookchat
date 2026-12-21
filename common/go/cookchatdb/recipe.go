@@ -24,6 +24,8 @@ const (
 	RecipeSourceSirogohan RecipeSource = "sirogohan"
 	// RecipeSourceHotcook is the source for Sharp Hot Cook recipes from COCORO KITCHEN.
 	RecipeSourceHotcook RecipeSource = "hotcook"
+	// RecipeSourceTarosuke is the source for Hot Cook recipes from tarosuke.jp.
+	RecipeSourceTarosuke RecipeSource = "tarosuke"
 	// RecipeSourceJHF is the source for recipes from the Japan Heart Foundation.
 	RecipeSourceJHF RecipeSource = "jhf"
 	// RecipeSourceUser is the source for user-submitted recipes.

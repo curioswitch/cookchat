@@ -143,3 +143,30 @@ func TestHotcookTitle(t *testing.T) {
 		})
 	}
 }
+
+func TestTarosukeRecipeID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		url  string
+		want string
+	}{
+		{url: "https://tarosuke.jp/hotcook-balsamic-chicken/", want: "hotcook-balsamic-chicken"},
+		{url: "https://tarosuke.jp/cham-sauce", want: "cham-sauce"},
+		{url: "https://tarosuke.jp/hotcook-daigakuimo/?utm_source=x#toc1", want: "hotcook-daigakuimo"},
+		{url: "https://tarosuke.jp/", want: ""},
+		{url: "https://tarosuke.jp/about/", want: ""},
+		{url: "https://tarosuke.jp/category/recipe/main/", want: ""},
+		{url: "https://tarosuke.jp/wp-content/uploads/a.jpg", want: ""},
+		{url: "https://example.com/hotcook-balsamic-chicken/", want: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.url, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tarosukeRecipeID(tc.url); got != tc.want {
+				t.Errorf("tarosukeRecipeID(%q) = %q, want %q", tc.url, got, tc.want)
+			}
+		})
+	}
+}

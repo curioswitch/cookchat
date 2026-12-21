@@ -63,6 +63,7 @@ func (h *Handler) GeneratePlan(ctx context.Context, req *frontendapi.GeneratePla
 				string(cookchatdb.RecipeSourceCookpad),
 				// Hot Cook recipes need the appliance, so only chat plan offers them on request.
 				string(cookchatdb.RecipeSourceHotcook),
+				string(cookchatdb.RecipeSourceTarosuke),
 			},
 		}).Documents(ctx)
 

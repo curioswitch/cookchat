@@ -531,6 +531,30 @@ func (h *Handler) hotcookRecipes(ctx context.Context, messages []cookchatdb.Chat
 	return res
 }
 
+// tarosukeRecipeID returns the article slug from a tarosuke.jp article URL, which looks
+// like https://tarosuke.jp/hotcook-balsamic-chicken/. The site only covers the Hot Cook.
+// It returns an empty string if the URL is not an article URL, such as for category
+// and information pages.
+func tarosukeRecipeID(url string) string {
+	rest, ok := strings.CutPrefix(url, "https://tarosuke.jp/")
+	if !ok {
+		return ""
+	}
+	rest, _, _ = strings.Cut(rest, "?")
+	rest, _, _ = strings.Cut(rest, "#")
+	slug := strings.TrimSuffix(rest, "/")
+	switch slug {
+	case "", "about", "contact", "privacy-policy", "feed", "sitemap":
+		return ""
+	}
+	if strings.ContainsFunc(slug, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '_'
+	}) {
+		return ""
+	}
+	return slug
+}
+
 // hotcookTitle marks a recipe title as a Hot Cook recipe so it stands out wherever
 // recipes are listed.
 func hotcookTitle(title string) string {
@@ -602,6 +626,11 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.Source = cookchatdb.RecipeSourceHotcook
 					recipe.SourceID = hotcookRecipeID(url)
 					docID = "hotcook-" + recipe.SourceID
+				case tarosukeRecipeID(url) != "":
+					recipe.Source = cookchatdb.RecipeSourceTarosuke
+					recipe.SourceID = tarosukeRecipeID(url)
+					docID = "tarosuke-" + recipe.SourceID
+					recipe.Content.Title = hotcookTitle(recipe.Content.Title)
 				case strings.HasPrefix(url, "https://cookpad.com/recipe/"):
 					recipe.Source = cookchatdb.RecipeSourceCookpad
 					recipe.SourceID = url[len("https://cookpad.com/recipe/"):]
