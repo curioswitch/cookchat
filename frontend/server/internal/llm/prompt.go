@@ -348,8 +348,12 @@ const hotcookAvailablePrompt = `Hot Cook recipes
   Hot Cook recipes only from this list. Do not search the web for Hot Cook recipes and never invent one or change its title.
 - The source URL of a Hot Cook recipe is %s followed by its code, for example %sR4007. A recipe from this list counts as
   sourced.
-- Unless the user asks for every dish to be a Hot Cook recipe, use Hot Cook recipes for the dishes where they fit and the
-  usual sites for the rest. A meal still needs one main dish, one side dish, and one soup.
+- Each day's meal must contain exactly one Hot Cook recipe. It can be the main dish, the side dish, or the soup, whichever
+  fits best. The other two dishes of that meal must not be Hot Cook recipes; take them from the usual sites, and choose
+  dishes that can be cooked on the stove or without heat while the Hot Cook is running. A meal still needs one main dish,
+  one side dish, and one soup.
+- If the user asks for more than one Hot Cook recipe in the same meal, explain that only one can be cooked at a time in the
+  appliance and keep it to one per meal.
 - Titles marked もっとクック専用 need a separately sold accessory. Only suggest them if the user says they have it.
 - When suggesting a Hot Cook recipe, say that it is a Hot Cook recipe.
 - In the final meal plan, give a Hot Cook recipe its exact title from the list, its source URL, and a description that mentions
