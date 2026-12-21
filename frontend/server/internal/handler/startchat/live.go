@@ -62,7 +62,7 @@ For the opening request, return the recipe title and a question about how many p
 							Parameters: map[string]any{"type": "object", "properties": map[string]any{"step": map[string]any{"type": "integer", "minimum": 1}}, "required": []string{"step"}, "additionalProperties": false},
 						}},
 						{OfFunction: &live.FunctionToolParam{
-							Name: "navigate_to_ingredients", Description: openai.String("Scroll the page to the ingredients list. Call this first every time the user asks to go to, go back to, see, or hear the ingredients, even if they were shown before."), Strict: openai.Bool(true),
+							Name: "navigate_to_ingredients", Description: openai.String(navigateToIngredientsDescription), Strict: openai.Bool(true),
 							Parameters: map[string]any{"type": "object", "properties": map[string]any{}, "required": []string{}, "additionalProperties": false},
 						}},
 					},
