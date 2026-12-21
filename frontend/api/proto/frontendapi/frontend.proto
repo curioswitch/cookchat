@@ -202,10 +202,23 @@ message RecipeSnippet {
   string image_url = 4;
 }
 
+// A kitchen appliance that recipes can be made for.
+enum RecipeAppliance {
+  // No appliance.
+  RECIPE_APPLIANCE_UNSPECIFIED = 0;
+  // The Sharp Hot Cook.
+  RECIPE_APPLIANCE_HOTCOOK = 1;
+  // The récolte automatic cooking pot.
+  RECIPE_APPLIANCE_RECOLTE = 2;
+}
+
 // A request for FrontendService.ListRecipes.
 message ListRecipesRequest {
   // A text query to filter by.
   string query = 1;
+
+  // If set, only recipes for this appliance are returned.
+  RecipeAppliance appliance = 4;
 
   // Whether to only return bookmarked recipes.
   bool bookmarks = 3;

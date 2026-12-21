@@ -270,6 +270,59 @@ func (RecipeStatus) EnumDescriptor() ([]byte, []int) {
 	return file_frontendapi_frontend_proto_rawDescGZIP(), []int{3}
 }
 
+// A kitchen appliance that recipes can be made for.
+type RecipeAppliance int32
+
+const (
+	// No appliance.
+	RecipeAppliance_RECIPE_APPLIANCE_UNSPECIFIED RecipeAppliance = 0
+	// The Sharp Hot Cook.
+	RecipeAppliance_RECIPE_APPLIANCE_HOTCOOK RecipeAppliance = 1
+	// The récolte automatic cooking pot.
+	RecipeAppliance_RECIPE_APPLIANCE_RECOLTE RecipeAppliance = 2
+)
+
+// Enum value maps for RecipeAppliance.
+var (
+	RecipeAppliance_name = map[int32]string{
+		0: "RECIPE_APPLIANCE_UNSPECIFIED",
+		1: "RECIPE_APPLIANCE_HOTCOOK",
+		2: "RECIPE_APPLIANCE_RECOLTE",
+	}
+	RecipeAppliance_value = map[string]int32{
+		"RECIPE_APPLIANCE_UNSPECIFIED": 0,
+		"RECIPE_APPLIANCE_HOTCOOK":     1,
+		"RECIPE_APPLIANCE_RECOLTE":     2,
+	}
+)
+
+func (x RecipeAppliance) Enum() *RecipeAppliance {
+	p := new(RecipeAppliance)
+	*p = x
+	return p
+}
+
+func (x RecipeAppliance) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RecipeAppliance) Descriptor() protoreflect.EnumDescriptor {
+	return file_frontendapi_frontend_proto_enumTypes[4].Descriptor()
+}
+
+func (RecipeAppliance) Type() protoreflect.EnumType {
+	return &file_frontendapi_frontend_proto_enumTypes[4]
+}
+
+func (x RecipeAppliance) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RecipeAppliance.Descriptor instead.
+func (RecipeAppliance) EnumDescriptor() ([]byte, []int) {
+	return file_frontendapi_frontend_proto_rawDescGZIP(), []int{4}
+}
+
 type PlanStatus int32
 
 const (
@@ -306,11 +359,11 @@ func (x PlanStatus) String() string {
 }
 
 func (PlanStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_frontendapi_frontend_proto_enumTypes[4].Descriptor()
+	return file_frontendapi_frontend_proto_enumTypes[5].Descriptor()
 }
 
 func (PlanStatus) Type() protoreflect.EnumType {
-	return &file_frontendapi_frontend_proto_enumTypes[4]
+	return &file_frontendapi_frontend_proto_enumTypes[5]
 }
 
 func (x PlanStatus) Number() protoreflect.EnumNumber {
@@ -319,7 +372,7 @@ func (x PlanStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PlanStatus.Descriptor instead.
 func (PlanStatus) EnumDescriptor() ([]byte, []int) {
-	return file_frontendapi_frontend_proto_rawDescGZIP(), []int{4}
+	return file_frontendapi_frontend_proto_rawDescGZIP(), []int{5}
 }
 
 type StartChatRequest_ModelProvider int32
@@ -358,11 +411,11 @@ func (x StartChatRequest_ModelProvider) String() string {
 }
 
 func (StartChatRequest_ModelProvider) Descriptor() protoreflect.EnumDescriptor {
-	return file_frontendapi_frontend_proto_enumTypes[5].Descriptor()
+	return file_frontendapi_frontend_proto_enumTypes[6].Descriptor()
 }
 
 func (StartChatRequest_ModelProvider) Type() protoreflect.EnumType {
-	return &file_frontendapi_frontend_proto_enumTypes[5]
+	return &file_frontendapi_frontend_proto_enumTypes[6]
 }
 
 func (x StartChatRequest_ModelProvider) Number() protoreflect.EnumNumber {
@@ -407,11 +460,11 @@ func (x ChatMessage_Role) String() string {
 }
 
 func (ChatMessage_Role) Descriptor() protoreflect.EnumDescriptor {
-	return file_frontendapi_frontend_proto_enumTypes[6].Descriptor()
+	return file_frontendapi_frontend_proto_enumTypes[7].Descriptor()
 }
 
 func (ChatMessage_Role) Type() protoreflect.EnumType {
-	return &file_frontendapi_frontend_proto_enumTypes[6]
+	return &file_frontendapi_frontend_proto_enumTypes[7]
 }
 
 func (x ChatMessage_Role) Number() protoreflect.EnumNumber {
@@ -1202,6 +1255,8 @@ type ListRecipesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A text query to filter by.
 	Query string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	// If set, only recipes for this appliance are returned.
+	Appliance RecipeAppliance `protobuf:"varint,4,opt,name=appliance,proto3,enum=frontendapi.RecipeAppliance" json:"appliance,omitempty"`
 	// Whether to only return bookmarked recipes.
 	Bookmarks bool `protobuf:"varint,3,opt,name=bookmarks,proto3" json:"bookmarks,omitempty"`
 	// The pagination token for the next page of recipes.
@@ -1246,6 +1301,13 @@ func (x *ListRecipesRequest) GetQuery() string {
 		return x.Query
 	}
 	return ""
+}
+
+func (x *ListRecipesRequest) GetAppliance() RecipeAppliance {
+	if x != nil {
+		return x.Appliance
+	}
+	return RecipeAppliance_RECIPE_APPLIANCE_UNSPECIFIED
 }
 
 func (x *ListRecipesRequest) GetBookmarks() bool {
@@ -3293,9 +3355,10 @@ const file_frontendapi_frontend_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
 	"\asummary\x18\x03 \x01(\tR\asummary\x12\x1b\n" +
-	"\timage_url\x18\x04 \x01(\tR\bimageUrl\"\x81\x01\n" +
+	"\timage_url\x18\x04 \x01(\tR\bimageUrl\"\xbd\x01\n" +
 	"\x12ListRecipesRequest\x12\x14\n" +
-	"\x05query\x18\x01 \x01(\tR\x05query\x12\x1c\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12:\n" +
+	"\tappliance\x18\x04 \x01(\x0e2\x1c.frontendapi.RecipeApplianceR\tappliance\x12\x1c\n" +
 	"\tbookmarks\x18\x03 \x01(\bR\tbookmarks\x127\n" +
 	"\n" +
 	"pagination\x18\x02 \x01(\v2\x17.frontendapi.PaginationR\n" +
@@ -3464,7 +3527,11 @@ const file_frontendapi_frontend_proto_rawDesc = "" +
 	"\fRecipeStatus\x12\x1d\n" +
 	"\x19RECIPE_STATUS_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18RECIPE_STATUS_PROCESSING\x10\x01\x12\x18\n" +
-	"\x14RECIPE_STATUS_ACTIVE\x10\x02*]\n" +
+	"\x14RECIPE_STATUS_ACTIVE\x10\x02*o\n" +
+	"\x0fRecipeAppliance\x12 \n" +
+	"\x1cRECIPE_APPLIANCE_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18RECIPE_APPLIANCE_HOTCOOK\x10\x01\x12\x1c\n" +
+	"\x18RECIPE_APPLIANCE_RECOLTE\x10\x02*]\n" +
 	"\n" +
 	"PlanStatus\x12\x1b\n" +
 	"\x17PLAN_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
@@ -3505,140 +3572,142 @@ func file_frontendapi_frontend_proto_rawDescGZIP() []byte {
 	return file_frontendapi_frontend_proto_rawDescData
 }
 
-var file_frontendapi_frontend_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_frontendapi_frontend_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
 var file_frontendapi_frontend_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_frontendapi_frontend_proto_goTypes = []any{
 	(Language)(0),                          // 0: frontendapi.Language
 	(RecipeGenre)(0),                       // 1: frontendapi.RecipeGenre
 	(RecipeSource)(0),                      // 2: frontendapi.RecipeSource
 	(RecipeStatus)(0),                      // 3: frontendapi.RecipeStatus
-	(PlanStatus)(0),                        // 4: frontendapi.PlanStatus
-	(StartChatRequest_ModelProvider)(0),    // 5: frontendapi.StartChatRequest.ModelProvider
-	(ChatMessage_Role)(0),                  // 6: frontendapi.ChatMessage.Role
-	(*ChatContent)(nil),                    // 7: frontendapi.ChatContent
-	(*ChatRequest)(nil),                    // 8: frontendapi.ChatRequest
-	(*ChatResponse)(nil),                   // 9: frontendapi.ChatResponse
-	(*RecipeIngredient)(nil),               // 10: frontendapi.RecipeIngredient
-	(*RecipeStep)(nil),                     // 11: frontendapi.RecipeStep
-	(*IngredientSection)(nil),              // 12: frontendapi.IngredientSection
-	(*Recipe)(nil),                         // 13: frontendapi.Recipe
-	(*GetRecipeRequest)(nil),               // 14: frontendapi.GetRecipeRequest
-	(*GetRecipeResponse)(nil),              // 15: frontendapi.GetRecipeResponse
-	(*Pagination)(nil),                     // 16: frontendapi.Pagination
-	(*RecipeSnippet)(nil),                  // 17: frontendapi.RecipeSnippet
-	(*ListRecipesRequest)(nil),             // 18: frontendapi.ListRecipesRequest
-	(*ListRecipesResponse)(nil),            // 19: frontendapi.ListRecipesResponse
-	(*StartChatRequest)(nil),               // 20: frontendapi.StartChatRequest
-	(*StartChatResponse)(nil),              // 21: frontendapi.StartChatResponse
-	(*AddRecipeRequest)(nil),               // 22: frontendapi.AddRecipeRequest
-	(*AddRecipeResponse)(nil),              // 23: frontendapi.AddRecipeResponse
-	(*GenerateRecipeRequest)(nil),          // 24: frontendapi.GenerateRecipeRequest
-	(*GenerateRecipeResponse)(nil),         // 25: frontendapi.GenerateRecipeResponse
-	(*GeneratePlanRequest)(nil),            // 26: frontendapi.GeneratePlanRequest
-	(*GeneratePlanResponse)(nil),           // 27: frontendapi.GeneratePlanResponse
-	(*StepGroup)(nil),                      // 28: frontendapi.StepGroup
-	(*PlanSnippet)(nil),                    // 29: frontendapi.PlanSnippet
-	(*GetPlansRequest)(nil),                // 30: frontendapi.GetPlansRequest
-	(*GetPlansResponse)(nil),               // 31: frontendapi.GetPlansResponse
-	(*Plan)(nil),                           // 32: frontendapi.Plan
-	(*GetPlanRequest)(nil),                 // 33: frontendapi.GetPlanRequest
-	(*GetPlanResponse)(nil),                // 34: frontendapi.GetPlanResponse
-	(*UpdatePlanRequest)(nil),              // 35: frontendapi.UpdatePlanRequest
-	(*UpdatePlanResponse)(nil),             // 36: frontendapi.UpdatePlanResponse
-	(*DeletePlanRequest)(nil),              // 37: frontendapi.DeletePlanRequest
-	(*DeletePlanResponse)(nil),             // 38: frontendapi.DeletePlanResponse
-	(*AddBookmarkRequest)(nil),             // 39: frontendapi.AddBookmarkRequest
-	(*AddBookmarkResponse)(nil),            // 40: frontendapi.AddBookmarkResponse
-	(*RemoveBookmarkRequest)(nil),          // 41: frontendapi.RemoveBookmarkRequest
-	(*RemoveBookmarkResponse)(nil),         // 42: frontendapi.RemoveBookmarkResponse
-	(*ChatMessage)(nil),                    // 43: frontendapi.ChatMessage
-	(*ChatPlanRequest)(nil),                // 44: frontendapi.ChatPlanRequest
-	(*ChatPlanResponse)(nil),               // 45: frontendapi.ChatPlanResponse
-	(*GetChatMessagesRequest)(nil),         // 46: frontendapi.GetChatMessagesRequest
-	(*GetChatMessagesResponse)(nil),        // 47: frontendapi.GetChatMessagesResponse
-	(*GetUserRequest)(nil),                 // 48: frontendapi.GetUserRequest
-	(*GetUserResponse)(nil),                // 49: frontendapi.GetUserResponse
-	(*EditUserRequest)(nil),                // 50: frontendapi.EditUserRequest
-	(*EditUserResponse)(nil),               // 51: frontendapi.EditUserResponse
-	(*AddRecipeRequest_AddRecipeStep)(nil), // 52: frontendapi.AddRecipeRequest.AddRecipeStep
-	(*timestamppb.Timestamp)(nil),          // 53: google.protobuf.Timestamp
+	(RecipeAppliance)(0),                   // 4: frontendapi.RecipeAppliance
+	(PlanStatus)(0),                        // 5: frontendapi.PlanStatus
+	(StartChatRequest_ModelProvider)(0),    // 6: frontendapi.StartChatRequest.ModelProvider
+	(ChatMessage_Role)(0),                  // 7: frontendapi.ChatMessage.Role
+	(*ChatContent)(nil),                    // 8: frontendapi.ChatContent
+	(*ChatRequest)(nil),                    // 9: frontendapi.ChatRequest
+	(*ChatResponse)(nil),                   // 10: frontendapi.ChatResponse
+	(*RecipeIngredient)(nil),               // 11: frontendapi.RecipeIngredient
+	(*RecipeStep)(nil),                     // 12: frontendapi.RecipeStep
+	(*IngredientSection)(nil),              // 13: frontendapi.IngredientSection
+	(*Recipe)(nil),                         // 14: frontendapi.Recipe
+	(*GetRecipeRequest)(nil),               // 15: frontendapi.GetRecipeRequest
+	(*GetRecipeResponse)(nil),              // 16: frontendapi.GetRecipeResponse
+	(*Pagination)(nil),                     // 17: frontendapi.Pagination
+	(*RecipeSnippet)(nil),                  // 18: frontendapi.RecipeSnippet
+	(*ListRecipesRequest)(nil),             // 19: frontendapi.ListRecipesRequest
+	(*ListRecipesResponse)(nil),            // 20: frontendapi.ListRecipesResponse
+	(*StartChatRequest)(nil),               // 21: frontendapi.StartChatRequest
+	(*StartChatResponse)(nil),              // 22: frontendapi.StartChatResponse
+	(*AddRecipeRequest)(nil),               // 23: frontendapi.AddRecipeRequest
+	(*AddRecipeResponse)(nil),              // 24: frontendapi.AddRecipeResponse
+	(*GenerateRecipeRequest)(nil),          // 25: frontendapi.GenerateRecipeRequest
+	(*GenerateRecipeResponse)(nil),         // 26: frontendapi.GenerateRecipeResponse
+	(*GeneratePlanRequest)(nil),            // 27: frontendapi.GeneratePlanRequest
+	(*GeneratePlanResponse)(nil),           // 28: frontendapi.GeneratePlanResponse
+	(*StepGroup)(nil),                      // 29: frontendapi.StepGroup
+	(*PlanSnippet)(nil),                    // 30: frontendapi.PlanSnippet
+	(*GetPlansRequest)(nil),                // 31: frontendapi.GetPlansRequest
+	(*GetPlansResponse)(nil),               // 32: frontendapi.GetPlansResponse
+	(*Plan)(nil),                           // 33: frontendapi.Plan
+	(*GetPlanRequest)(nil),                 // 34: frontendapi.GetPlanRequest
+	(*GetPlanResponse)(nil),                // 35: frontendapi.GetPlanResponse
+	(*UpdatePlanRequest)(nil),              // 36: frontendapi.UpdatePlanRequest
+	(*UpdatePlanResponse)(nil),             // 37: frontendapi.UpdatePlanResponse
+	(*DeletePlanRequest)(nil),              // 38: frontendapi.DeletePlanRequest
+	(*DeletePlanResponse)(nil),             // 39: frontendapi.DeletePlanResponse
+	(*AddBookmarkRequest)(nil),             // 40: frontendapi.AddBookmarkRequest
+	(*AddBookmarkResponse)(nil),            // 41: frontendapi.AddBookmarkResponse
+	(*RemoveBookmarkRequest)(nil),          // 42: frontendapi.RemoveBookmarkRequest
+	(*RemoveBookmarkResponse)(nil),         // 43: frontendapi.RemoveBookmarkResponse
+	(*ChatMessage)(nil),                    // 44: frontendapi.ChatMessage
+	(*ChatPlanRequest)(nil),                // 45: frontendapi.ChatPlanRequest
+	(*ChatPlanResponse)(nil),               // 46: frontendapi.ChatPlanResponse
+	(*GetChatMessagesRequest)(nil),         // 47: frontendapi.GetChatMessagesRequest
+	(*GetChatMessagesResponse)(nil),        // 48: frontendapi.GetChatMessagesResponse
+	(*GetUserRequest)(nil),                 // 49: frontendapi.GetUserRequest
+	(*GetUserResponse)(nil),                // 50: frontendapi.GetUserResponse
+	(*EditUserRequest)(nil),                // 51: frontendapi.EditUserRequest
+	(*EditUserResponse)(nil),               // 52: frontendapi.EditUserResponse
+	(*AddRecipeRequest_AddRecipeStep)(nil), // 53: frontendapi.AddRecipeRequest.AddRecipeStep
+	(*timestamppb.Timestamp)(nil),          // 54: google.protobuf.Timestamp
 }
 var file_frontendapi_frontend_proto_depIdxs = []int32{
-	7,  // 0: frontendapi.ChatRequest.content:type_name -> frontendapi.ChatContent
-	7,  // 1: frontendapi.ChatResponse.content:type_name -> frontendapi.ChatContent
-	10, // 2: frontendapi.IngredientSection.ingredients:type_name -> frontendapi.RecipeIngredient
+	8,  // 0: frontendapi.ChatRequest.content:type_name -> frontendapi.ChatContent
+	8,  // 1: frontendapi.ChatResponse.content:type_name -> frontendapi.ChatContent
+	11, // 2: frontendapi.IngredientSection.ingredients:type_name -> frontendapi.RecipeIngredient
 	2,  // 3: frontendapi.Recipe.source:type_name -> frontendapi.RecipeSource
 	3,  // 4: frontendapi.Recipe.status:type_name -> frontendapi.RecipeStatus
-	10, // 5: frontendapi.Recipe.ingredients:type_name -> frontendapi.RecipeIngredient
-	12, // 6: frontendapi.Recipe.additional_ingredients:type_name -> frontendapi.IngredientSection
-	11, // 7: frontendapi.Recipe.steps:type_name -> frontendapi.RecipeStep
+	11, // 5: frontendapi.Recipe.ingredients:type_name -> frontendapi.RecipeIngredient
+	13, // 6: frontendapi.Recipe.additional_ingredients:type_name -> frontendapi.IngredientSection
+	12, // 7: frontendapi.Recipe.steps:type_name -> frontendapi.RecipeStep
 	0,  // 8: frontendapi.Recipe.language:type_name -> frontendapi.Language
-	13, // 9: frontendapi.GetRecipeResponse.recipe:type_name -> frontendapi.Recipe
-	16, // 10: frontendapi.ListRecipesRequest.pagination:type_name -> frontendapi.Pagination
-	17, // 11: frontendapi.ListRecipesResponse.recipes:type_name -> frontendapi.RecipeSnippet
-	17, // 12: frontendapi.ListRecipesResponse.recommendations:type_name -> frontendapi.RecipeSnippet
-	16, // 13: frontendapi.ListRecipesResponse.pagination:type_name -> frontendapi.Pagination
-	5,  // 14: frontendapi.StartChatRequest.model_provider:type_name -> frontendapi.StartChatRequest.ModelProvider
-	10, // 15: frontendapi.AddRecipeRequest.ingredients:type_name -> frontendapi.RecipeIngredient
-	12, // 16: frontendapi.AddRecipeRequest.additional_ingredients:type_name -> frontendapi.IngredientSection
-	52, // 17: frontendapi.AddRecipeRequest.steps:type_name -> frontendapi.AddRecipeRequest.AddRecipeStep
-	0,  // 18: frontendapi.AddRecipeRequest.language:type_name -> frontendapi.Language
-	22, // 19: frontendapi.GenerateRecipeResponse.add_recipe_request:type_name -> frontendapi.AddRecipeRequest
-	1,  // 20: frontendapi.GeneratePlanRequest.genres:type_name -> frontendapi.RecipeGenre
-	11, // 21: frontendapi.StepGroup.steps:type_name -> frontendapi.RecipeStep
-	53, // 22: frontendapi.PlanSnippet.date:type_name -> google.protobuf.Timestamp
-	17, // 23: frontendapi.PlanSnippet.recipes:type_name -> frontendapi.RecipeSnippet
-	53, // 24: frontendapi.GetPlansRequest.start_date:type_name -> google.protobuf.Timestamp
-	29, // 25: frontendapi.GetPlansResponse.plans:type_name -> frontendapi.PlanSnippet
-	4,  // 26: frontendapi.Plan.status:type_name -> frontendapi.PlanStatus
-	17, // 27: frontendapi.Plan.recipes:type_name -> frontendapi.RecipeSnippet
-	28, // 28: frontendapi.Plan.step_groups:type_name -> frontendapi.StepGroup
-	12, // 29: frontendapi.Plan.ingredients:type_name -> frontendapi.IngredientSection
-	32, // 30: frontendapi.GetPlanResponse.plan:type_name -> frontendapi.Plan
-	32, // 31: frontendapi.UpdatePlanResponse.plan:type_name -> frontendapi.Plan
-	6,  // 32: frontendapi.ChatMessage.role:type_name -> frontendapi.ChatMessage.Role
-	53, // 33: frontendapi.ChatPlanRequest.start_time:type_name -> google.protobuf.Timestamp
-	43, // 34: frontendapi.ChatPlanResponse.messages:type_name -> frontendapi.ChatMessage
-	43, // 35: frontendapi.GetChatMessagesResponse.messages:type_name -> frontendapi.ChatMessage
-	8,  // 36: frontendapi.ChatService.Chat:input_type -> frontendapi.ChatRequest
-	14, // 37: frontendapi.FrontendService.GetRecipe:input_type -> frontendapi.GetRecipeRequest
-	18, // 38: frontendapi.FrontendService.ListRecipes:input_type -> frontendapi.ListRecipesRequest
-	20, // 39: frontendapi.FrontendService.StartChat:input_type -> frontendapi.StartChatRequest
-	22, // 40: frontendapi.FrontendService.AddRecipe:input_type -> frontendapi.AddRecipeRequest
-	24, // 41: frontendapi.FrontendService.GenerateRecipe:input_type -> frontendapi.GenerateRecipeRequest
-	26, // 42: frontendapi.FrontendService.GeneratePlan:input_type -> frontendapi.GeneratePlanRequest
-	44, // 43: frontendapi.FrontendService.ChatPlan:input_type -> frontendapi.ChatPlanRequest
-	46, // 44: frontendapi.FrontendService.GetChatMessages:input_type -> frontendapi.GetChatMessagesRequest
-	30, // 45: frontendapi.FrontendService.GetPlans:input_type -> frontendapi.GetPlansRequest
-	33, // 46: frontendapi.FrontendService.GetPlan:input_type -> frontendapi.GetPlanRequest
-	35, // 47: frontendapi.FrontendService.UpdatePlan:input_type -> frontendapi.UpdatePlanRequest
-	37, // 48: frontendapi.FrontendService.DeletePlan:input_type -> frontendapi.DeletePlanRequest
-	39, // 49: frontendapi.FrontendService.AddBookmark:input_type -> frontendapi.AddBookmarkRequest
-	41, // 50: frontendapi.FrontendService.RemoveBookmark:input_type -> frontendapi.RemoveBookmarkRequest
-	48, // 51: frontendapi.FrontendService.GetUser:input_type -> frontendapi.GetUserRequest
-	50, // 52: frontendapi.FrontendService.EditUser:input_type -> frontendapi.EditUserRequest
-	9,  // 53: frontendapi.ChatService.Chat:output_type -> frontendapi.ChatResponse
-	15, // 54: frontendapi.FrontendService.GetRecipe:output_type -> frontendapi.GetRecipeResponse
-	19, // 55: frontendapi.FrontendService.ListRecipes:output_type -> frontendapi.ListRecipesResponse
-	21, // 56: frontendapi.FrontendService.StartChat:output_type -> frontendapi.StartChatResponse
-	23, // 57: frontendapi.FrontendService.AddRecipe:output_type -> frontendapi.AddRecipeResponse
-	25, // 58: frontendapi.FrontendService.GenerateRecipe:output_type -> frontendapi.GenerateRecipeResponse
-	27, // 59: frontendapi.FrontendService.GeneratePlan:output_type -> frontendapi.GeneratePlanResponse
-	45, // 60: frontendapi.FrontendService.ChatPlan:output_type -> frontendapi.ChatPlanResponse
-	47, // 61: frontendapi.FrontendService.GetChatMessages:output_type -> frontendapi.GetChatMessagesResponse
-	31, // 62: frontendapi.FrontendService.GetPlans:output_type -> frontendapi.GetPlansResponse
-	34, // 63: frontendapi.FrontendService.GetPlan:output_type -> frontendapi.GetPlanResponse
-	36, // 64: frontendapi.FrontendService.UpdatePlan:output_type -> frontendapi.UpdatePlanResponse
-	38, // 65: frontendapi.FrontendService.DeletePlan:output_type -> frontendapi.DeletePlanResponse
-	40, // 66: frontendapi.FrontendService.AddBookmark:output_type -> frontendapi.AddBookmarkResponse
-	42, // 67: frontendapi.FrontendService.RemoveBookmark:output_type -> frontendapi.RemoveBookmarkResponse
-	49, // 68: frontendapi.FrontendService.GetUser:output_type -> frontendapi.GetUserResponse
-	51, // 69: frontendapi.FrontendService.EditUser:output_type -> frontendapi.EditUserResponse
-	53, // [53:70] is the sub-list for method output_type
-	36, // [36:53] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	14, // 9: frontendapi.GetRecipeResponse.recipe:type_name -> frontendapi.Recipe
+	4,  // 10: frontendapi.ListRecipesRequest.appliance:type_name -> frontendapi.RecipeAppliance
+	17, // 11: frontendapi.ListRecipesRequest.pagination:type_name -> frontendapi.Pagination
+	18, // 12: frontendapi.ListRecipesResponse.recipes:type_name -> frontendapi.RecipeSnippet
+	18, // 13: frontendapi.ListRecipesResponse.recommendations:type_name -> frontendapi.RecipeSnippet
+	17, // 14: frontendapi.ListRecipesResponse.pagination:type_name -> frontendapi.Pagination
+	6,  // 15: frontendapi.StartChatRequest.model_provider:type_name -> frontendapi.StartChatRequest.ModelProvider
+	11, // 16: frontendapi.AddRecipeRequest.ingredients:type_name -> frontendapi.RecipeIngredient
+	13, // 17: frontendapi.AddRecipeRequest.additional_ingredients:type_name -> frontendapi.IngredientSection
+	53, // 18: frontendapi.AddRecipeRequest.steps:type_name -> frontendapi.AddRecipeRequest.AddRecipeStep
+	0,  // 19: frontendapi.AddRecipeRequest.language:type_name -> frontendapi.Language
+	23, // 20: frontendapi.GenerateRecipeResponse.add_recipe_request:type_name -> frontendapi.AddRecipeRequest
+	1,  // 21: frontendapi.GeneratePlanRequest.genres:type_name -> frontendapi.RecipeGenre
+	12, // 22: frontendapi.StepGroup.steps:type_name -> frontendapi.RecipeStep
+	54, // 23: frontendapi.PlanSnippet.date:type_name -> google.protobuf.Timestamp
+	18, // 24: frontendapi.PlanSnippet.recipes:type_name -> frontendapi.RecipeSnippet
+	54, // 25: frontendapi.GetPlansRequest.start_date:type_name -> google.protobuf.Timestamp
+	30, // 26: frontendapi.GetPlansResponse.plans:type_name -> frontendapi.PlanSnippet
+	5,  // 27: frontendapi.Plan.status:type_name -> frontendapi.PlanStatus
+	18, // 28: frontendapi.Plan.recipes:type_name -> frontendapi.RecipeSnippet
+	29, // 29: frontendapi.Plan.step_groups:type_name -> frontendapi.StepGroup
+	13, // 30: frontendapi.Plan.ingredients:type_name -> frontendapi.IngredientSection
+	33, // 31: frontendapi.GetPlanResponse.plan:type_name -> frontendapi.Plan
+	33, // 32: frontendapi.UpdatePlanResponse.plan:type_name -> frontendapi.Plan
+	7,  // 33: frontendapi.ChatMessage.role:type_name -> frontendapi.ChatMessage.Role
+	54, // 34: frontendapi.ChatPlanRequest.start_time:type_name -> google.protobuf.Timestamp
+	44, // 35: frontendapi.ChatPlanResponse.messages:type_name -> frontendapi.ChatMessage
+	44, // 36: frontendapi.GetChatMessagesResponse.messages:type_name -> frontendapi.ChatMessage
+	9,  // 37: frontendapi.ChatService.Chat:input_type -> frontendapi.ChatRequest
+	15, // 38: frontendapi.FrontendService.GetRecipe:input_type -> frontendapi.GetRecipeRequest
+	19, // 39: frontendapi.FrontendService.ListRecipes:input_type -> frontendapi.ListRecipesRequest
+	21, // 40: frontendapi.FrontendService.StartChat:input_type -> frontendapi.StartChatRequest
+	23, // 41: frontendapi.FrontendService.AddRecipe:input_type -> frontendapi.AddRecipeRequest
+	25, // 42: frontendapi.FrontendService.GenerateRecipe:input_type -> frontendapi.GenerateRecipeRequest
+	27, // 43: frontendapi.FrontendService.GeneratePlan:input_type -> frontendapi.GeneratePlanRequest
+	45, // 44: frontendapi.FrontendService.ChatPlan:input_type -> frontendapi.ChatPlanRequest
+	47, // 45: frontendapi.FrontendService.GetChatMessages:input_type -> frontendapi.GetChatMessagesRequest
+	31, // 46: frontendapi.FrontendService.GetPlans:input_type -> frontendapi.GetPlansRequest
+	34, // 47: frontendapi.FrontendService.GetPlan:input_type -> frontendapi.GetPlanRequest
+	36, // 48: frontendapi.FrontendService.UpdatePlan:input_type -> frontendapi.UpdatePlanRequest
+	38, // 49: frontendapi.FrontendService.DeletePlan:input_type -> frontendapi.DeletePlanRequest
+	40, // 50: frontendapi.FrontendService.AddBookmark:input_type -> frontendapi.AddBookmarkRequest
+	42, // 51: frontendapi.FrontendService.RemoveBookmark:input_type -> frontendapi.RemoveBookmarkRequest
+	49, // 52: frontendapi.FrontendService.GetUser:input_type -> frontendapi.GetUserRequest
+	51, // 53: frontendapi.FrontendService.EditUser:input_type -> frontendapi.EditUserRequest
+	10, // 54: frontendapi.ChatService.Chat:output_type -> frontendapi.ChatResponse
+	16, // 55: frontendapi.FrontendService.GetRecipe:output_type -> frontendapi.GetRecipeResponse
+	20, // 56: frontendapi.FrontendService.ListRecipes:output_type -> frontendapi.ListRecipesResponse
+	22, // 57: frontendapi.FrontendService.StartChat:output_type -> frontendapi.StartChatResponse
+	24, // 58: frontendapi.FrontendService.AddRecipe:output_type -> frontendapi.AddRecipeResponse
+	26, // 59: frontendapi.FrontendService.GenerateRecipe:output_type -> frontendapi.GenerateRecipeResponse
+	28, // 60: frontendapi.FrontendService.GeneratePlan:output_type -> frontendapi.GeneratePlanResponse
+	46, // 61: frontendapi.FrontendService.ChatPlan:output_type -> frontendapi.ChatPlanResponse
+	48, // 62: frontendapi.FrontendService.GetChatMessages:output_type -> frontendapi.GetChatMessagesResponse
+	32, // 63: frontendapi.FrontendService.GetPlans:output_type -> frontendapi.GetPlansResponse
+	35, // 64: frontendapi.FrontendService.GetPlan:output_type -> frontendapi.GetPlanResponse
+	37, // 65: frontendapi.FrontendService.UpdatePlan:output_type -> frontendapi.UpdatePlanResponse
+	39, // 66: frontendapi.FrontendService.DeletePlan:output_type -> frontendapi.DeletePlanResponse
+	41, // 67: frontendapi.FrontendService.AddBookmark:output_type -> frontendapi.AddBookmarkResponse
+	43, // 68: frontendapi.FrontendService.RemoveBookmark:output_type -> frontendapi.RemoveBookmarkResponse
+	50, // 69: frontendapi.FrontendService.GetUser:output_type -> frontendapi.GetUserResponse
+	52, // 70: frontendapi.FrontendService.EditUser:output_type -> frontendapi.EditUserResponse
+	54, // [54:71] is the sub-list for method output_type
+	37, // [37:54] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_frontendapi_frontend_proto_init() }
@@ -3665,7 +3734,7 @@ func file_frontendapi_frontend_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_frontendapi_frontend_proto_rawDesc), len(file_frontendapi_frontend_proto_rawDesc)),
-			NumEnums:      7,
+			NumEnums:      8,
 			NumMessages:   46,
 			NumExtensions: 0,
 			NumServices:   2,

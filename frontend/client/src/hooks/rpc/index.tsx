@@ -23,6 +23,7 @@ import {
   getUser,
   listRecipes,
   PaginationSchema,
+  RecipeAppliance,
   type StartChatRequestSchema,
   startChat,
 } from "@cookchat/frontend-api";
@@ -97,12 +98,16 @@ class FrontendQueries {
     );
   }
 
-  listRecipes(query: string) {
+  listRecipes(
+    query: string,
+    appliance: RecipeAppliance = RecipeAppliance.UNSPECIFIED,
+  ) {
     return infiniteQueryOptions({
       ...createInfiniteQueryOptions(
         listRecipes,
         {
           query,
+          appliance,
           pagination: create(PaginationSchema),
         },
         {
@@ -114,7 +119,10 @@ class FrontendQueries {
       // Keep server-selected recommendations stable while this query remains
       // cached. A reload, logout, or normal inactive-query collection creates a
       // new first-page request and therefore a new recommendation set.
-      staleTime: query === "" ? Number.POSITIVE_INFINITY : undefined,
+      staleTime:
+        query === "" && appliance === RecipeAppliance.UNSPECIFIED
+          ? Number.POSITIVE_INFINITY
+          : undefined,
     });
   }
 

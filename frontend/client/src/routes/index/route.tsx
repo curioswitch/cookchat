@@ -1,3 +1,4 @@
+import { RecipeAppliance } from "@cookchat/frontend-api";
 import { Input } from "@heroui/react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -7,22 +8,19 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useFrontendQueries } from "../../hooks/rpc";
 import { m } from "../../paraglide/messages";
 
-import { type Appliance, searchQuery } from "./-searchQuery";
-
 export const Route = createFileRoute("/")({
   component: Page,
 });
 
 function Page() {
   const [rawQuery, setRawQuery] = useState("");
-  const [debouncedQuery] = useDebouncedValue(rawQuery, {
+  const [query] = useDebouncedValue(rawQuery, {
     wait: 500,
   });
-  const [appliance, setAppliance] = useState<Appliance | null>(null);
-  const query = searchQuery(debouncedQuery, appliance);
-  const appliances: { id: Appliance; label: string }[] = [
-    { id: "hotcook", label: m.home_filter_hotcook() },
-    { id: "recolte", label: m.home_filter_recolte() },
+  const [appliance, setAppliance] = useState(RecipeAppliance.UNSPECIFIED);
+  const appliances = [
+    { id: RecipeAppliance.HOTCOOK, label: m.home_filter_hotcook() },
+    { id: RecipeAppliance.RECOLTE, label: m.home_filter_recolte() },
   ];
   const onQueryChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -33,7 +31,7 @@ function Page() {
 
   const queries = useFrontendQueries();
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending } =
-    useInfiniteQuery(queries.listRecipes(query));
+    useInfiniteQuery(queries.listRecipes(query, appliance));
 
   const observer = useRef<IntersectionObserver | null>(null);
   const handleLastItem = useCallback(
@@ -79,7 +77,9 @@ function Page() {
             key={id}
             type="button"
             aria-pressed={appliance === id}
-            onClick={() => setAppliance(appliance === id ? null : id)}
+            onClick={() =>
+              setAppliance(appliance === id ? RecipeAppliance.UNSPECIFIED : id)
+            }
             className={`rounded-full border border-yellow-400 px-4 py-1.5 text-sm font-medium ${
               appliance === id
                 ? "bg-yellow-400 text-white"
@@ -92,6 +92,14 @@ function Page() {
       </div>
 
       {isPending && <div className="mt-4">{m.common_loading()}</div>}
+
+      {!isPending &&
+        appliance !== RecipeAppliance.UNSPECIFIED &&
+        recipes.length === 0 && (
+          <div className="mt-6 text-sm text-gray-500">
+            {m.home_no_appliance_recipes()}
+          </div>
+        )}
 
       {!isPending && (recommendedRecipes.length > 0 || recipes.length > 0) && (
         <>

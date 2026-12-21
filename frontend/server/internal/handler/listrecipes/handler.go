@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	discoveryengine "cloud.google.com/go/discoveryengine/apiv1"
@@ -25,6 +27,7 @@ const (
 	recipePageSize               = 5
 	recommendationCandidateCount = 20
 	recommendationCount          = 4
+	applianceCacheTTL            = 5 * time.Minute
 )
 
 func NewHandler(store *firestore.Client, search *discoveryengine.SearchClient, searchEngine string) *Handler {
@@ -39,9 +42,16 @@ type Handler struct {
 	store        *firestore.Client
 	search       *discoveryengine.SearchClient
 	searchEngine string
+
+	applianceMu    sync.Mutex
+	applianceCache map[frontendapi.RecipeAppliance]applianceRecipes
 }
 
 func (h *Handler) ListRecipes(ctx context.Context, req *frontendapi.ListRecipesRequest) (*frontendapi.ListRecipesResponse, error) {
+	if sources := applianceSources(req.GetAppliance()); len(sources) > 0 {
+		return h.listApplianceRecipes(ctx, req, sources)
+	}
+
 	// TODO: Consider only using search service even without query.
 	if req.GetQuery() != "" {
 		return h.searchRecipes(ctx, req)
@@ -130,30 +140,7 @@ func (h *Handler) ListRecipes(ctx context.Context, req *frontendapi.ListRecipesR
 			continue
 		}
 
-		cnt := recipe.LocalizedContent[lng]
-		if cnt == nil {
-			cnt = &recipe.Content
-		}
-
-		title := cnt.Title
-		ingredients := cnt.Ingredients
-
-		var summaryBldr strings.Builder
-		for _, ingredient := range ingredients {
-			summaryBldr.WriteString(ingredient.Name)
-			summaryBldr.WriteString("・")
-		}
-		summary := summaryBldr.String()
-		if len(summary) > 0 {
-			summary = summary[:len(summary)-len("・")]
-		}
-
-		snippets = append(snippets, &frontendapi.RecipeSnippet{
-			Id:       recipe.ID,
-			Title:    title,
-			Summary:  summary,
-			ImageUrl: recipe.ImageURL,
-		})
+		snippets = append(snippets, recipeSnippet(&recipe, lng))
 	}
 
 	var lastRecipeID string
@@ -180,6 +167,168 @@ func (h *Handler) ListRecipes(ctx context.Context, req *frontendapi.ListRecipesR
 		Recommendations: recommendations,
 		Pagination:      token,
 	}, nil
+}
+
+// recipeSnippet returns the list view of a recipe in the given language.
+func recipeSnippet(recipe *cookchatdb.Recipe, lng string) *frontendapi.RecipeSnippet {
+	cnt := recipe.LocalizedContent[lng]
+	if cnt == nil {
+		cnt = &recipe.Content
+	}
+
+	names := make([]string, len(cnt.Ingredients))
+	for i, ingredient := range cnt.Ingredients {
+		names[i] = ingredient.Name
+	}
+
+	return &frontendapi.RecipeSnippet{
+		Id:       recipe.ID,
+		Title:    cnt.Title,
+		Summary:  strings.Join(names, "・"),
+		ImageUrl: recipe.ImageURL,
+	}
+}
+
+// applianceSources returns the recipe sources that hold recipes for an appliance.
+func applianceSources(appliance frontendapi.RecipeAppliance) []cookchatdb.RecipeSource {
+	switch appliance {
+	case frontendapi.RecipeAppliance_RECIPE_APPLIANCE_HOTCOOK:
+		return []cookchatdb.RecipeSource{cookchatdb.RecipeSourceHotcook, cookchatdb.RecipeSourceTarosuke}
+	case frontendapi.RecipeAppliance_RECIPE_APPLIANCE_RECOLTE:
+		return []cookchatdb.RecipeSource{cookchatdb.RecipeSourceRecolte}
+	case frontendapi.RecipeAppliance_RECIPE_APPLIANCE_UNSPECIFIED:
+		return nil
+	default:
+		return nil
+	}
+}
+
+// listApplianceRecipes lists the recipes for an appliance. These are filtered by their
+// source rather than through the search service, which returns loosely related recipes
+// when nothing matches and so cannot guarantee a recipe is for the appliance.
+func (h *Handler) listApplianceRecipes(ctx context.Context, req *frontendapi.ListRecipesRequest, sources []cookchatdb.RecipeSource) (*frontendapi.ListRecipesResponse, error) {
+	recipes, err := h.applianceRecipes(ctx, req.GetAppliance(), sources)
+	if err != nil {
+		return nil, err
+	}
+
+	lng := i18n.UserLanguage(ctx)
+	terms := strings.Fields(strings.ToLower(req.GetQuery()))
+	page, more := pageAfter(recipes, req.GetPagination().GetLastId(), recipePageSize, func(recipe *cookchatdb.Recipe) bool {
+		return matchesTerms(recipe, lng, terms)
+	})
+
+	res := &frontendapi.ListRecipesResponse{}
+	for _, recipe := range page {
+		res.Recipes = append(res.Recipes, recipeSnippet(recipe, lng))
+	}
+	if more {
+		res.Pagination = &frontendapi.Pagination{LastId: page[len(page)-1].ID}
+	}
+	return res, nil
+}
+
+type applianceRecipes struct {
+	recipes   []*cookchatdb.Recipe
+	fetchedAt time.Time
+}
+
+// applianceRecipes returns all active recipes of the sources, ordered by ID. There are
+// only a few hundred per appliance and they rarely change, so they are loaded together
+// and kept for a few minutes instead of being queried page by page.
+func (h *Handler) applianceRecipes(ctx context.Context, appliance frontendapi.RecipeAppliance, sources []cookchatdb.RecipeSource) ([]*cookchatdb.Recipe, error) {
+	h.applianceMu.Lock()
+	cached, ok := h.applianceCache[appliance]
+	h.applianceMu.Unlock()
+	if ok && time.Since(cached.fetchedAt) < applianceCacheTTL {
+		return cached.recipes, nil
+	}
+
+	values := make([]any, len(sources))
+	for i, source := range sources {
+		values[i] = source
+	}
+	docs, err := h.store.Collection("recipes").Where("source", "in", values).Documents(ctx).GetAll()
+	if err != nil {
+		return nil, fmt.Errorf("listrecipes: getting appliance recipes from firestore: %w", err)
+	}
+
+	recipes := make([]*cookchatdb.Recipe, 0, len(docs))
+	for _, doc := range docs {
+		var recipe cookchatdb.Recipe
+		if err := doc.DataTo(&recipe); err != nil {
+			return nil, fmt.Errorf("listrecipes: unmarshalling recipe: %w", err)
+		}
+		if recipe.Status == cookchatdb.RecipeStatusProcessing {
+			continue
+		}
+		recipes = append(recipes, &recipe)
+	}
+	slices.SortFunc(recipes, func(a, b *cookchatdb.Recipe) int { return strings.Compare(a.ID, b.ID) })
+
+	h.applianceMu.Lock()
+	if h.applianceCache == nil {
+		h.applianceCache = map[frontendapi.RecipeAppliance]applianceRecipes{}
+	}
+	h.applianceCache[appliance] = applianceRecipes{recipes: recipes, fetchedAt: time.Now()}
+	h.applianceMu.Unlock()
+	return recipes, nil
+}
+
+// matchesTerms returns whether every term appears in the recipe's title, description,
+// or ingredient names, in either the user's language or the recipe's own. Terms must be
+// lower case.
+func matchesTerms(recipe *cookchatdb.Recipe, lng string, terms []string) bool {
+	if len(terms) == 0 {
+		return true
+	}
+
+	var text strings.Builder
+	for _, cnt := range []*cookchatdb.RecipeContent{&recipe.Content, recipe.LocalizedContent[lng]} {
+		if cnt == nil {
+			continue
+		}
+		text.WriteString(cnt.Title)
+		text.WriteString("\n")
+		text.WriteString(cnt.Description)
+		for _, ingredient := range cnt.Ingredients {
+			text.WriteString("\n")
+			text.WriteString(ingredient.Name)
+		}
+		for _, section := range cnt.AdditionalIngredients {
+			for _, ingredient := range section.Ingredients {
+				text.WriteString("\n")
+				text.WriteString(ingredient.Name)
+			}
+		}
+		text.WriteString("\n")
+	}
+	haystack := strings.ToLower(text.String())
+	for _, term := range terms {
+		if !strings.Contains(haystack, term) {
+			return false
+		}
+	}
+	return true
+}
+
+// pageAfter returns up to size matching recipes whose ID comes after lastID, and whether
+// more matching recipes follow them. recipes must be ordered by ID.
+func pageAfter(recipes []*cookchatdb.Recipe, lastID string, size int, match func(*cookchatdb.Recipe) bool) ([]*cookchatdb.Recipe, bool) {
+	var page []*cookchatdb.Recipe
+	for _, recipe := range recipes {
+		if lastID != "" && recipe.ID <= lastID {
+			continue
+		}
+		if !match(recipe) {
+			continue
+		}
+		if len(page) == size {
+			return page, true
+		}
+		page = append(page, recipe)
+	}
+	return page, false
 }
 
 func splitRecommendations(snippets []*frontendapi.RecipeSnippet, count int) ([]*frontendapi.RecipeSnippet, []*frontendapi.RecipeSnippet) {
