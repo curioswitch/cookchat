@@ -335,6 +335,8 @@ of them, but the goal is to minimize ingredient waste.
 Search the web for recipes to consider for meal plans. The sites you should search are
 - https://delishkitchen.tv
 - https://www.orangepage.net/
+- https://www.kyounoryouri.jp
+- https://www.sirogohan.com
 
 Only return recipes that are sourced. If you do not have a URL for a recipe, do not include it.
 
