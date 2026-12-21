@@ -3,7 +3,11 @@
 
 package chatplan
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/curioswitch/cookchat/common/cookchatdb"
+)
 
 func TestKyounoRyouriRecipeID(t *testing.T) {
 	t.Parallel()
@@ -79,6 +83,39 @@ func TestHotcookRecipeID(t *testing.T) {
 
 			if got := hotcookRecipeID(tc.url); got != tc.want {
 				t.Errorf("hotcookRecipeID(%q) = %q, want %q", tc.url, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestMentionsHotcook(t *testing.T) {
+	t.Parallel()
+
+	user := func(content string) cookchatdb.ChatMessage {
+		return cookchatdb.ChatMessage{Role: cookchatdb.ChatRoleUser, Content: content}
+	}
+	assistant := func(content string) cookchatdb.ChatMessage {
+		return cookchatdb.ChatMessage{Role: cookchatdb.ChatRoleAssistant, Content: content}
+	}
+
+	tests := []struct {
+		name     string
+		messages []cookchatdb.ChatMessage
+		want     bool
+	}{
+		{name: "empty"},
+		{name: "not mentioned", messages: []cookchatdb.ChatMessage{user("3日分お願いします")}},
+		{name: "japanese", messages: []cookchatdb.ChatMessage{user("ホットクックのレシピを入れてください")}, want: true},
+		{name: "english", messages: []cookchatdb.ChatMessage{user("Please include Hot Cook recipes")}, want: true},
+		{name: "earlier message", messages: []cookchatdb.ChatMessage{user("HotCookで"), assistant("はい"), user("3日分")}, want: true},
+		{name: "assistant only", messages: []cookchatdb.ChatMessage{user("3日分"), assistant("ホットクックは使いますか")}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := mentionsHotcook(tc.messages); got != tc.want {
+				t.Errorf("mentionsHotcook() = %v, want %v", got, tc.want)
 			}
 		})
 	}

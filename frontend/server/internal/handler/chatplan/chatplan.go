@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/url"
@@ -34,6 +35,7 @@ import (
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 	"github.com/curioswitch/cookchat/frontend/server/internal/config"
+	"github.com/curioswitch/cookchat/frontend/server/internal/hotcook"
 	"github.com/curioswitch/cookchat/frontend/server/internal/i18n"
 	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
 	"github.com/curioswitch/cookchat/frontend/server/internal/planhistory"
@@ -48,6 +50,7 @@ func NewHandler(genAI *genai.Client, store *firestore.Client, search *discoverye
 		tasks:       tasks,
 		tasksConfig: tasksConfig,
 		filesBucket: filesBucket,
+		hotcook:     hotcook.NewClient(&http.Client{Timeout: hotcookTimeout}),
 	}
 }
 
@@ -58,11 +61,13 @@ type Handler struct {
 	tasks       *cloudtasks.Client
 	tasksConfig config.Tasks
 	filesBucket string
+	hotcook     *hotcook.Client
 }
 
 const (
 	generatedMealPlanPrefix = "GENERATED MEAL PLAN\n"
 	partialUpdateInterval   = 500 * time.Millisecond
+	hotcookTimeout          = 20 * time.Second
 )
 
 type chatPlanGeneration struct {
@@ -210,6 +215,8 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		content[i] = genai.NewContentFromParts(parts, role)
 	}
 
+	hotcookRecipes := h.hotcookRecipes(ctx, chat.Messages)
+
 	// Save so if user refreshes during the slow chat call we can continue in a pending state.
 	chat.Messages = append(chat.Messages, cookchatdb.ChatMessage{
 		Role:      cookchatdb.ChatRoleAssistant,
@@ -247,7 +254,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		urls := make(map[string]struct{})
 		receivedText := false
 		stream := h.genAI.Models.GenerateContentStream(ctx, "gemini-4-hydrogen", content, &genai.GenerateContentConfig{
-			SystemInstruction: genai.NewContentFromText(llm.ChatPlanPrompt(strings.Join(recentRecipes, ", "), user.PlanPrompt), genai.RoleModel),
+			SystemInstruction: genai.NewContentFromText(llm.ChatPlanPrompt(strings.Join(recentRecipes, ", "), user.PlanPrompt, hotcookRecipes), genai.RoleModel),
 			ThinkingConfig: &genai.ThinkingConfig{
 				ThinkingLevel: genai.ThinkingLevelLow,
 			},
@@ -483,6 +490,47 @@ func sirogohanRecipeID(url string) string {
 	return slug
 }
 
+// mentionsHotcook returns whether the user has brought up the Hot Cook in the chat.
+func mentionsHotcook(messages []cookchatdb.ChatMessage) bool {
+	for _, message := range messages {
+		if message.Role != cookchatdb.ChatRoleUser {
+			continue
+		}
+		content := strings.ToLower(message.Content)
+		if strings.Contains(content, "ホットクック") || strings.Contains(content, "hotcook") || strings.Contains(content, "hot cook") {
+			return true
+		}
+	}
+	return false
+}
+
+// hotcookRecipes returns the Hot Cook recipes to offer in the chat. The official list
+// is only loaded once the user asks for Hot Cook recipes.
+func (h *Handler) hotcookRecipes(ctx context.Context, messages []cookchatdb.ChatMessage) llm.HotcookRecipes {
+	if !mentionsHotcook(messages) {
+		return llm.HotcookRecipes{}
+	}
+	res := llm.HotcookRecipes{
+		Requested: true,
+		Model:     hotcook.DefaultModel,
+		URLPrefix: hotcook.RecipeURL(hotcook.DefaultModel, ""),
+	}
+	recipes, err := h.hotcook.List(ctx, hotcook.DefaultModel)
+	if err != nil {
+		slog.WarnContext(ctx, "chatplan: could not load Hot Cook recipe list", "error", err)
+		return res
+	}
+	var list strings.Builder
+	for _, recipe := range recipes {
+		list.WriteString(recipe.Code)
+		list.WriteString(": ")
+		list.WriteString(recipe.Title)
+		list.WriteString("\n")
+	}
+	res.Recipes = list.String()
+	return res
+}
+
 // hotcookRecipeID returns the recipe code from a COCORO KITCHEN Hot Cook recipe URL,
 // which looks like https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW16E/R4007.
 // The same recipe is published under each model that supports it, so the model is
@@ -557,6 +605,22 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 				if idStr, ok := idAny.(string); ok {
 					plan.Recipes = append(plan.Recipes, idStr)
 					return nil
+				}
+			}
+
+			if recipe.Source == cookchatdb.RecipeSourceHotcook {
+				// The model only picks the recipe. Its ingredients and steps must come from
+				// the official recipe since appliance settings cannot be guessed.
+				official, err := h.hotcook.Recipe(ctx, hotcook.DefaultModel, recipe.SourceID)
+				if err != nil {
+					slog.WarnContext(ctx, "chatplan: could not load official Hot Cook recipe, saving as AI recipe", "code", recipe.SourceID, "error", err)
+					recipe.Source = cookchatdb.RecipeSourceAI
+					recipe.SourceID = ""
+					docID = "chatplan-" + recipeID
+				} else {
+					official.Description = content.Description
+					recipe.Content = *official
+					recipe.LanguageCode = string(cookchatdb.LanguageCodeJa)
 				}
 			}
 			rDoc := h.store.Collection("recipes").Doc(docID)
