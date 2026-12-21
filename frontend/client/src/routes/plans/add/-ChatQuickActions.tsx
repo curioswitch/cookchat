@@ -1,16 +1,20 @@
 type ChatQuickActionsProps = {
   quickReplies: string[];
+  hotcookLabel: string;
   newChatLabel: string;
   isDisabled: boolean;
   onQuickReply: (reply: string) => void;
+  onHotcook: () => void;
   onNewChat: () => void;
 };
 
 export function ChatQuickActions({
   quickReplies,
+  hotcookLabel,
   newChatLabel,
   isDisabled,
   onQuickReply,
+  onHotcook,
   onNewChat,
 }: ChatQuickActionsProps) {
   return (
@@ -26,6 +30,14 @@ export function ChatQuickActions({
           {reply}
         </button>
       ))}
+      <button
+        type="button"
+        disabled={isDisabled}
+        onClick={onHotcook}
+        className="rounded-xl border border-yellow-400 bg-white px-4 py-2 text-sm font-medium text-yellow-800 hover:bg-yellow-50 disabled:opacity-50"
+      >
+        {hotcookLabel}
+      </button>
       <button
         type="button"
         disabled={isDisabled}

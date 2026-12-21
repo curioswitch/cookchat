@@ -8,9 +8,11 @@ describe("ChatQuickActions", () => {
     const html = renderToStaticMarkup(
       <ChatQuickActions
         quickReplies={["1"]}
+        hotcookLabel="ホットクックのレシピ"
         newChatLabel="新しい献立"
         isDisabled={false}
         onQuickReply={() => {}}
+        onHotcook={() => {}}
         onNewChat={() => {}}
       />,
     );
@@ -21,5 +23,6 @@ describe("ChatQuickActions", () => {
     expect(html.indexOf(">1</button>")).toBeLessThan(
       html.indexOf(">新しい献立</button>"),
     );
+    expect(html).toContain(">ホットクックのレシピ</button>");
   });
 });

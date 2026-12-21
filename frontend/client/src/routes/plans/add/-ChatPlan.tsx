@@ -450,6 +450,10 @@ export function ChatPlan({ start }: { start?: string }) {
     [firebaseUser, doChatPlan.isPending, assistantPending, sendMessage],
   );
 
+  const onHotcookClick = useCallback(() => {
+    onQuickReplyClick(m.add_plan_hotcook_request());
+  }, [onQuickReplyClick]);
+
   if (isPending) {
     return <div>{m.common_loading()}</div>;
   }
@@ -478,9 +482,11 @@ export function ChatPlan({ start }: { start?: string }) {
       <ChatComposerShell>
         <ChatQuickActions
           quickReplies={quickReplies}
+          hotcookLabel={m.add_plan_hotcook()}
           newChatLabel={m.add_plan_new_chat()}
           isDisabled={doChatPlan.isPending || assistantPending}
           onQuickReply={onQuickReplyClick}
+          onHotcook={onHotcookClick}
           onNewChat={onNewChatClick}
         />
         {selectedImage && (

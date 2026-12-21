@@ -358,6 +358,19 @@ Search the web for recipes to consider for meal plans. The sites you should sear
 - https://www.kyounoryouri.jp
 - https://www.sirogohan.com
 
+Hot Cook recipes
+- The user may own a Sharp Hot Cook (ホットクック) automatic cooker, model KN-HW16E. Only when the user asks for Hot Cook
+  recipes, search Sharp's official COCORO KITCHEN recipe site, https://cocoroplus.jp.sharp/kitchen/recipe/, for them.
+  Do not suggest Hot Cook recipes otherwise.
+- Hot Cook recipe pages have URLs of the form https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/<model>/<recipe code>,
+  for example https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW16E/R4007. Use the page for model KN-HW16E as the
+  source URL and only suggest recipes that are available for KN-HW16E.
+- Unless the user asks for every dish to be a Hot Cook recipe, use Hot Cook recipes for the dishes where they fit and the
+  usual sites for the rest. A meal still needs one main dish, one side dish, and one soup.
+- When writing out a Hot Cook recipe, keep the Hot Cook specific instructions exactly as on the page: the menu name and
+  menu number to select, whether the mixing unit (まぜ技ユニット) is attached, the order ingredients go into the inner pot,
+  and the cooking time. Mention in the description that it is a Hot Cook recipe.
+
 Only return recipes that are sourced. If you do not have a URL for a recipe, do not include it.
 
 The recipes the user has recently planned or cooked are: %s. Do not recommend any of these or dishes that are very

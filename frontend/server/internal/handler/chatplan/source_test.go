@@ -55,3 +55,31 @@ func TestSirogohanRecipeID(t *testing.T) {
 		})
 	}
 }
+
+func TestHotcookRecipeID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		url  string
+		want string
+	}{
+		{url: "https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW16E/R4007", want: "R4007"},
+		{url: "https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW24G/R100000000011", want: "R100000000011"},
+		{url: "https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW16E/R4007/", want: "R4007"},
+		{url: "https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW16E/R4007?ref=x", want: "R4007"},
+		{url: "https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/R4001", want: "R4001"},
+		{url: "https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW16E", want: ""},
+		{url: "https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW16E/R", want: ""},
+		{url: "https://cocoroplus.jp.sharp/kitchen/recipe/pages/option_mtcook", want: ""},
+		{url: "https://cocoroplus.jp.sharp/kitchen/recipe/", want: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.url, func(t *testing.T) {
+			t.Parallel()
+
+			if got := hotcookRecipeID(tc.url); got != tc.want {
+				t.Errorf("hotcookRecipeID(%q) = %q, want %q", tc.url, got, tc.want)
+			}
+		})
+	}
+}

@@ -58,7 +58,12 @@ func (h *Handler) GeneratePlan(ctx context.Context, req *frontendapi.GeneratePla
 		WhereEntity(firestore.PropertyFilter{
 			Path:     "source",
 			Operator: "not-in",
-			Value:    []string{string(cookchatdb.RecipeSourceAI), string(cookchatdb.RecipeSourceCookpad)},
+			Value: []string{
+				string(cookchatdb.RecipeSourceAI),
+				string(cookchatdb.RecipeSourceCookpad),
+				// Hot Cook recipes need the appliance, so only chat plan offers them on request.
+				string(cookchatdb.RecipeSourceHotcook),
+			},
 		}).Documents(ctx)
 
 	var content []*genai.Content

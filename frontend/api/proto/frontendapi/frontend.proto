@@ -80,6 +80,8 @@ enum RecipeSource {
   RECIPE_SOURCE_KYOUNO_RYOURI = 5;
   // Recipe from Sirogohan.com.
   RECIPE_SOURCE_SIROGOHAN = 6;
+  // Sharp Hot Cook recipe from COCORO KITCHEN.
+  RECIPE_SOURCE_HOTCOOK = 7;
 }
 
 // The status of a recipe.

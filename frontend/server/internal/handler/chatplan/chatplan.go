@@ -483,6 +483,28 @@ func sirogohanRecipeID(url string) string {
 	return slug
 }
 
+// hotcookRecipeID returns the recipe code from a COCORO KITCHEN Hot Cook recipe URL,
+// which looks like https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW16E/R4007.
+// The same recipe is published under each model that supports it, so the model is
+// not part of the ID. It returns an empty string if the URL is not such a recipe URL.
+func hotcookRecipeID(url string) string {
+	rest, ok := strings.CutPrefix(url, "https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/")
+	if !ok {
+		return ""
+	}
+	rest, _, _ = strings.Cut(rest, "?")
+	rest = strings.TrimSuffix(rest, "/")
+	code := rest[strings.LastIndex(rest, "/")+1:]
+	digits, ok := strings.CutPrefix(code, "R")
+	if !ok || digits == "" {
+		return ""
+	}
+	if strings.ContainsFunc(digits, func(r rune) bool { return r < '0' || r > '9' }) {
+		return ""
+	}
+	return code
+}
+
 func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.RecipeContent, start time.Time, index int) (cookchatdb.Plan, error) {
 	language := i18n.UserLanguage(ctx)
 	var grp errgroup.Group
@@ -519,6 +541,10 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.Source = cookchatdb.RecipeSourceSirogohan
 					recipe.SourceID = sirogohanRecipeID(url)
 					docID = "sirogohan-" + recipe.SourceID
+				case hotcookRecipeID(url) != "":
+					recipe.Source = cookchatdb.RecipeSourceHotcook
+					recipe.SourceID = hotcookRecipeID(url)
+					docID = "hotcook-" + recipe.SourceID
 				case strings.HasPrefix(url, "https://cookpad.com/recipe/"):
 					recipe.Source = cookchatdb.RecipeSourceCookpad
 					recipe.SourceID = url[len("https://cookpad.com/recipe/"):]
