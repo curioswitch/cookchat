@@ -62,7 +62,15 @@ func (h *Handler) FillPlan(ctx context.Context, req *tasksapi.FillPlanRequest) (
 			if err := recipeDoc.DataTo(&recipe); err != nil {
 				return fmt.Errorf("fillplan: parsing recipe doc: %w", err)
 			}
-			if err := h.processor.PostProcessRecipe(ctx, &recipe); err != nil {
+			// Save the main image as soon as it exists so the plan can show it while
+			// the rest of the recipe is still being processed.
+			saveMainImage := recipegen.WithMainImageCallback(func(ctx context.Context, url string) error {
+				if _, err := recipeDoc.Ref.Update(ctx, []firestore.Update{{Path: "imageUrl", Value: url}}); err != nil {
+					return fmt.Errorf("fillplan: saving main image of recipe: %w", err)
+				}
+				return nil
+			})
+			if err := h.processor.PostProcessRecipe(ctx, &recipe, saveMainImage); err != nil {
 				return fmt.Errorf("fillplan: post processing recipe: %w", err)
 			}
 			recipe.Status = cookchatdb.RecipeStatusActive

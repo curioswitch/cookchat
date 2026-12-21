@@ -36,6 +36,7 @@ import (
 	"github.com/curioswitch/cookchat/frontend/server/internal/config"
 	"github.com/curioswitch/cookchat/frontend/server/internal/i18n"
 	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
+	"github.com/curioswitch/cookchat/frontend/server/internal/planhistory"
 	tasksapi "github.com/curioswitch/cookchat/tasks/api/go"
 )
 
@@ -132,12 +133,16 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		}
 	}
 
-	recentRecipes, err := h.getRecentRecipes(ctx, userID)
+	now := time.Now()
+
+	recent, err := planhistory.RecentRecipes(ctx, h.store, userID, now)
 	if err != nil {
 		return nil, fmt.Errorf("chatplan: getting recent recipes: %w", err)
 	}
-
-	now := time.Now()
+	recentRecipes := make([]string, len(recent))
+	for i, recipe := range recent {
+		recentRecipes[i] = recipe.Title
+	}
 
 	userDoc := h.store.Collection("users").Doc(userID)
 	var user cookchatdb.User
@@ -554,76 +559,4 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 	}
 
 	return plan, nil
-}
-
-func (h *Handler) getRecentRecipes(ctx context.Context, userID string) ([]string, error) {
-	now := time.Now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	start := today.Add(-2 * 7 * 24 * time.Hour)
-
-	plansCol := h.store.Collection("users").Doc(userID).Collection("plans")
-	iter := plansCol.Query.WhereEntity(firestore.AndFilter{
-		Filters: []firestore.EntityFilter{
-			firestore.PropertyFilter{
-				Path:     firestore.DocumentID,
-				Operator: ">=",
-				Value:    plansCol.Doc(start.Format(time.DateOnly)),
-			},
-			firestore.PropertyFilter{
-				Path:     firestore.DocumentID,
-				Operator: "<=",
-				Value:    plansCol.Doc(today.Format(time.DateOnly)),
-			},
-		},
-	}).Documents(ctx)
-	defer iter.Stop()
-
-	recipeIDs := make(map[string]struct{})
-	for {
-		doc, err := iter.Next()
-		if errors.Is(err, iterator.Done) {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("chatplan: fetching plan: %w", err)
-		}
-
-		var plan cookchatdb.Plan
-		if err := doc.DataTo(&plan); err != nil {
-			return nil, fmt.Errorf("chatplan: decoding plan: %w", err)
-		}
-		for _, recipeID := range plan.Recipes {
-			recipeIDs[recipeID] = struct{}{}
-		}
-	}
-
-	var recipeTitles []string
-	if len(recipeIDs) == 0 {
-		return recipeTitles, nil
-	}
-
-	recipesCol := h.store.Collection("recipes")
-	iter = recipesCol.Query.WhereEntity(firestore.PropertyFilter{
-		Path:     "id",
-		Operator: "in",
-		Value:    slices.Collect(maps.Keys(recipeIDs)),
-	}).Documents(ctx)
-	defer iter.Stop()
-
-	for {
-		doc, err := iter.Next()
-		if errors.Is(err, iterator.Done) {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("chatplan: fetching recipe: %w", err)
-		}
-		var recipe cookchatdb.Recipe
-		if err := doc.DataTo(&recipe); err != nil {
-			return nil, fmt.Errorf("chatplan: decoding recipe: %w", err)
-		}
-		recipeTitles = append(recipeTitles, recipe.Content.Title)
-	}
-
-	return recipeTitles, nil
 }

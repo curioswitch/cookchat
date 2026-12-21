@@ -59,15 +59,31 @@ func NewPostProcessor(genAI *genai.Client, store *firestore.Client, images *imag
 	return p
 }
 
-func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatdb.Recipe) error {
+type processConfig struct {
+	onMainImage func(ctx context.Context, url string) error
+}
+
+// ProcessOption configures a single PostProcessRecipe call.
+type ProcessOption func(*processConfig)
+
+// WithMainImageCallback registers a function called as soon as the main image of the
+// recipe has been generated and uploaded, before the rest of post-processing finishes.
+// Callers can use it to persist the image early so it can be displayed while the
+// remaining work is still in progress.
+func WithMainImageCallback(fn func(ctx context.Context, url string) error) ProcessOption {
+	return func(cfg *processConfig) {
+		cfg.onMainImage = fn
+	}
+}
+
+func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatdb.Recipe, opts ...ProcessOption) error {
+	var cfg processConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+
 	if recipe.LanguageCode == "" {
 		recipe.LanguageCode = string(cookchatdb.LanguageCodeJa)
-	}
-	var targetLanguages []cookchatdb.LanguageCode
-	for _, code := range cookchatdb.AllLanguageCodes {
-		if recipe.LanguageCode != string(code) {
-			targetLanguages = append(targetLanguages, code)
-		}
 	}
 
 	contentJSONBytes, err := json.Marshal(recipe.Content)
@@ -80,44 +96,40 @@ func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatd
 	}
 	var localizedContentMu sync.Mutex
 
-	var translations errgroup.Group
-	for _, lang := range targetLanguages {
-		translations.Go(func() error {
-			cnt, err := p.translateRecipe(ctx, recipe.ID, contentJSON, cookchatdb.LanguageCode(recipe.LanguageCode), lang)
-			if err != nil {
-				return err
-			}
-			localizedContentMu.Lock()
-			recipe.LocalizedContent[string(lang)] = cnt
-			localizedContentMu.Unlock()
-			return nil
-		})
-	}
-	if err := translations.Wait(); err != nil {
-		return err
-	}
-
+	// Text and image work are independent, so they all run concurrently.
 	var grp errgroup.Group
 	for _, lang := range cookchatdb.AllLanguageCodes {
 		langAI := string(lang) + "-ai"
-		localizedContentMu.Lock()
+		isSource := recipe.LanguageCode == string(lang)
 		existingRewrite := recipe.LocalizedContent[langAI]
+		needsRewrite := existingRewrite == nil || existingRewrite.Version != prompts.VerRewriteRecipe
 		langContent := recipe.LocalizedContent[string(lang)]
-		localizedContentMu.Unlock()
-		if existingRewrite != nil && existingRewrite.Version == prompts.VerRewriteRecipe {
+		if isSource && !needsRewrite {
 			continue
 		}
-		var langContentJSON string
-		if langContent != nil {
-			cj, err := json.Marshal(langContent)
-			if err != nil {
-				return fmt.Errorf("recipegen: marshalling recipe content for rewrite: %w", err)
-			}
-			langContentJSON = string(cj)
-		} else {
-			langContentJSON = contentJSON
-		}
 		grp.Go(func() error {
+			if !isSource {
+				cnt, err := p.translateRecipe(ctx, recipe.ID, contentJSON, cookchatdb.LanguageCode(recipe.LanguageCode), lang)
+				if err != nil {
+					return err
+				}
+				localizedContentMu.Lock()
+				recipe.LocalizedContent[string(lang)] = cnt
+				localizedContentMu.Unlock()
+				langContent = cnt
+			}
+			if !needsRewrite {
+				return nil
+			}
+
+			langContentJSON := contentJSON
+			if langContent != nil {
+				cj, err := json.Marshal(langContent)
+				if err != nil {
+					return fmt.Errorf("recipegen: marshalling recipe content for rewrite: %w", err)
+				}
+				langContentJSON = string(cj)
+			}
 			cnt, err := p.rewriteRecipe(ctx, recipe.ID, langContentJSON)
 			if err != nil {
 				return err
@@ -128,22 +140,35 @@ func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatd
 			return nil
 		})
 	}
+
+	// Step images wait for the main image so that the main image, which is what plan
+	// and recipe lists display, is never queued behind them for an image slot.
+	mainImageDone := make(chan struct{})
 	if recipe.ImageURL == "" {
 		grp.Go(func() error {
+			defer close(mainImageDone)
 			path := fmt.Sprintf("recipes/%s/main-image.jpg", recipe.ID)
 			url, err := p.generateImage(ctx, path, contentJSON, prompts.RecipeImage())
 			if err != nil {
 				return err
 			}
 			recipe.ImageURL = url
+			if cfg.onMainImage != nil {
+				if err := cfg.onMainImage(ctx, url); err != nil {
+					return fmt.Errorf("recipegen: reporting main image of recipe %s: %w", recipe.ID, err)
+				}
+			}
 			return nil
 		})
+	} else {
+		close(mainImageDone)
 	}
 
 	if len(recipe.StepImageURLs) == 0 {
 		recipe.StepImageURLs = make([]string, len(recipe.Content.Steps))
 		for i := range recipe.Content.Steps {
 			grp.Go(func() error {
+				<-mainImageDone
 				path := fmt.Sprintf("recipes/%s/step-%02d.jpg", recipe.ID, i)
 				url, err := p.generateImage(ctx, path, contentJSON, prompts.RecipeStepImages(i))
 				if err != nil {
@@ -155,11 +180,7 @@ func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatd
 		}
 	}
 
-	if err := grp.Wait(); err != nil {
-		return err
-	}
-
-	return nil
+	return grp.Wait()
 }
 
 func (p *PostProcessor) translateRecipe(ctx context.Context, rID string, contentJSON string, from cookchatdb.LanguageCode, to cookchatdb.LanguageCode) (*cookchatdb.RecipeContent, error) {

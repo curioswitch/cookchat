@@ -99,6 +99,42 @@ func TestImageConcurrencyAcrossRecipes(t *testing.T) {
 	})
 }
 
+func TestStepImagesWaitForMainImage(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		tr := &imageTransport{resume: make(chan struct{})}
+		client, err := genai.NewClient(t.Context(), &genai.ClientConfig{
+			Backend:    genai.BackendGeminiAPI,
+			APIKey:     "test",
+			HTTPClient: &http.Client{Transport: tr},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := NewPostProcessor(client, nil, nil)
+
+		done := make(chan error, 1)
+		go func() {
+			done <- p.PostProcessRecipe(t.Context(), &cookchatdb.Recipe{
+				ID:      "a",
+				Content: cookchatdb.RecipeContent{Steps: make([]cookchatdb.RecipeStep, 2)},
+			})
+		}()
+		synctest.Wait()
+		if got := tr.started.Load(); got != 1 {
+			t.Errorf("started %d image requests before the main image finished, want 1", got)
+		}
+
+		close(tr.resume)
+		if err := <-done; err == nil || !strings.Contains(err.Error(), "no supported image data") {
+			t.Errorf("PostProcessRecipe() error = %v, want missing image data", err)
+		}
+		if got := tr.started.Load(); got != 3 {
+			t.Errorf("started %d image requests in total, want 3", got)
+		}
+	})
+}
+
 func TestGeneratedImage(t *testing.T) {
 	t.Parallel()
 
