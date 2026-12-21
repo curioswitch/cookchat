@@ -50,7 +50,7 @@ func (h *Handler) startChatGemini(ctx context.Context, prompt string) (*frontend
 			{
 				"type":        "function",
 				"name":        "navigate_to_ingredients",
-				"description": "Scroll the page to the ingredients list. Call this first, before speaking, every time the user asks to go to, go back to, see, or hear the ingredients, even if they were shown before.",
+				"description": navigateToIngredientsDescription,
 				"parameters":  map[string]any{"type": "object", "properties": map[string]any{}},
 			},
 		},

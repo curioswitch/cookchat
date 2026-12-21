@@ -49,7 +49,7 @@ export class OpenAIRealtimeSession implements ChatSession {
         {
           name: "navigate_to_ingredients",
           description:
-            "Scroll the page to the ingredients list. Call this first, before speaking, every time the user asks to go to, go back to, see, or hear the ingredients, even if they were shown before.",
+            "Scroll to the ingredient list. Call before responding to every request to see, return to, or hear the list, even if it is already visible.",
           type: "function",
           parameters: {
             type: "object",
