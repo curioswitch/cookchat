@@ -182,3 +182,22 @@ func TestRecipeErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestRecipeServingSizeHeading(t *testing.T) {
+	t.Parallel()
+
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, strings.Replace(recipeHTML("自動調理ポット"), "材料　約2人分", "作りやすい分量", 1))
+	})
+
+	got, err := c.Recipe(t.Context(), "101")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ServingSize != "作りやすい分量" || len(got.Ingredients) != 2 || got.Ingredients[0].Name != "牛乳" {
+		t.Errorf("serving size, ingredients = %q, %+v", got.ServingSize, got.Ingredients)
+	}
+	if len(got.AdditionalIngredients) != 1 || got.AdditionalIngredients[0].Title != "トッピング" {
+		t.Errorf("additional ingredients = %+v", got.AdditionalIngredients)
+	}
+}

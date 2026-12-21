@@ -277,3 +277,25 @@ func TestMergeRetoldRecipe(t *testing.T) {
 		t.Error("expected an error for an empty step")
 	}
 }
+
+func TestRecolteTitle(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		title string
+		want  string
+	}{
+		{title: "基本のコーンポタージュ", want: "【レコルト自動調理ポット】基本のコーンポタージュ"},
+		{title: "【自動調理ポット】ガスパチョ", want: "【レコルト自動調理ポット】ガスパチョ"},
+		{title: "【レコルト自動調理ポット】ガスパチョ", want: "【レコルト自動調理ポット】ガスパチョ"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.title, func(t *testing.T) {
+			t.Parallel()
+
+			if got := recolteTitle(tc.title); got != tc.want {
+				t.Errorf("recolteTitle(%q) = %q, want %q", tc.title, got, tc.want)
+			}
+		})
+	}
+}

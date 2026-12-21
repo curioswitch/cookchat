@@ -182,6 +182,13 @@ func (c *Client) Recipe(ctx context.Context, id string) (*cookchatdb.RecipeConte
 			})
 		}
 	}
+	if len(content.Ingredients) == 0 && len(content.AdditionalIngredients) > 0 {
+		// Some recipes head the ingredient list with only the serving size, such as 作りやすい分量.
+		first := content.AdditionalIngredients[0]
+		content.ServingSize = first.Title
+		content.Ingredients = first.Ingredients
+		content.AdditionalIngredients = content.AdditionalIngredients[1:]
+	}
 	content.Notes = strings.Join(notes, "\n")
 
 	if content.Title == "" || len(content.Ingredients) == 0 || len(content.Steps) == 0 {

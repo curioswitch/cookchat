@@ -574,6 +574,15 @@ func applianceTitle(appliance, title string) string {
 	return "【" + appliance + "】" + title
 }
 
+// recolteTitle marks a recipe title as a récolte automatic cooking pot recipe. The brand
+// is included so the recipe is found when searching for either レコルト or 自動調理ポット.
+func recolteTitle(title string) string {
+	if strings.Contains(title, "レコルト") {
+		return title
+	}
+	return "【レコルト" + recolte.ProductName + "】" + strings.TrimPrefix(title, "【"+recolte.ProductName+"】")
+}
+
 // mentionsRecolte returns whether the user has brought up the récolte automatic cooking
 // pot in the chat.
 func mentionsRecolte(messages []cookchatdb.ChatMessage) bool {
@@ -795,7 +804,7 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.SourceID = ""
 					docID = "chatplan-" + recipeID
 				} else {
-					official.Title = applianceTitle(recolte.ProductName, official.Title)
+					official.Title = recolteTitle(official.Title)
 					recipe.Content = *official
 					recipe.LanguageCode = string(cookchatdb.LanguageCodeJa)
 				}
