@@ -333,7 +333,6 @@ of them, but the goal is to minimize ingredient waste.
 - If the user suggests genres or characteristics they want, try to include them in the meal plans where possible.
 
 Search the web for recipes to consider for meal plans. The sites you should search are
-- https://cookpad.com
 - https://delishkitchen.tv
 - https://www.orangepage.net/
 
