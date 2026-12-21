@@ -302,3 +302,12 @@ func text(n *html.Node) string {
 	walk(n)
 	return strings.Join(strings.Fields(strings.ReplaceAll(sb.String(), "\u3000", " ")), " ")
 }
+
+// Title marks a recipe title as a récolte automatic cooking pot recipe. The brand is
+// included so the recipe is found when searching for either レコルト or 自動調理ポット.
+func Title(title string) string {
+	if strings.Contains(title, "レコルト") {
+		return title
+	}
+	return "【レコルト" + ProductName + "】" + strings.TrimPrefix(title, "【"+ProductName+"】")
+}

@@ -420,21 +420,6 @@ const recolteAvailablePrompt = `Automatic cooking pot recipes
 
 %s`
 
-// RetellApplianceRecipePrompt is the prompt for retelling a recipe fetched from an
-// appliance manufacturer's site.
-func RetellApplianceRecipePrompt() string {
-	return retellApplianceRecipePrompt
-}
-
-const retellApplianceRecipePrompt = `Read the provided recipe, which is for a specific kitchen appliance, and return the same recipe
-with the recipe description, the step descriptions, and the notes retold by you in Japanese. Do not copy these as-is, but retell
-them in your own words. It must be the same recipe conceptually, with the same steps in the same order.
-
-Every appliance operation must stay exactly as written: button names, mode and menu names including their brackets such as
-【POTAGE&PASTE】, the order in which ingredients are added, and all quantities, times, and temperatures. Do not add steps,
-tips, or ingredients that are not in the input. Return all other fields as-is from the input.
-`
-
 func ChatPlanPrompt(recentRecipes string, instructions string, hotcook HotcookRecipes, recolte RecolteRecipes) string {
 	schemaBytes, _ := json.Marshal(cookchatdb.RecipeContentSchema) //nolint
 	if instructions != "" {

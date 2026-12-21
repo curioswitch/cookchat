@@ -298,3 +298,12 @@ func cleanText(s string) string {
 		}
 	}, s)
 }
+
+// Title marks a recipe title as a Hot Cook recipe so it stands out wherever the recipe
+// is listed and is found when searching for ホットクック.
+func Title(title string) string {
+	if strings.Contains(title, "ホットクック") {
+		return title
+	}
+	return "【ホットクック】" + title
+}

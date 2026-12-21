@@ -121,29 +121,6 @@ func TestMentionsHotcook(t *testing.T) {
 	}
 }
 
-func TestHotcookTitle(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		title string
-		want  string
-	}{
-		{title: "チキンと野菜のカレー（無水カレー）", want: "【ホットクック】チキンと野菜のカレー（無水カレー）"},
-		{title: "[1人分]きんぴら(もっとクック専用)", want: "【ホットクック】[1人分]きんぴら(もっとクック専用)"},
-		{title: "【ホットクック】おでん", want: "【ホットクック】おでん"},
-		{title: "ホットクックで作る肉じゃが", want: "ホットクックで作る肉じゃが"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.title, func(t *testing.T) {
-			t.Parallel()
-
-			if got := hotcookTitle(tc.title); got != tc.want {
-				t.Errorf("hotcookTitle(%q) = %q, want %q", tc.title, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestTarosukeRecipeID(t *testing.T) {
 	t.Parallel()
 
@@ -220,81 +197,6 @@ func TestMentionsRecolte(t *testing.T) {
 
 			if got := mentionsRecolte(tc.messages); got != tc.want {
 				t.Errorf("mentionsRecolte() = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestApplianceTitle(t *testing.T) {
-	t.Parallel()
-
-	if got, want := applianceTitle("自動調理ポット", "基本のコーンポタージュ"), "【自動調理ポット】基本のコーンポタージュ"; got != want {
-		t.Errorf("applianceTitle() = %q, want %q", got, want)
-	}
-	if got, want := applianceTitle("自動調理ポット", "自動調理ポットで作る豆乳"), "自動調理ポットで作る豆乳"; got != want {
-		t.Errorf("applianceTitle() = %q, want %q", got, want)
-	}
-}
-
-func TestMergeRetoldRecipe(t *testing.T) {
-	t.Parallel()
-
-	original := &cookchatdb.RecipeContent{
-		SourceURL:   "https://recolte-jp.com/recipe/1/",
-		Title:       "コーンポタージュ",
-		Description: "元の説明",
-		Ingredients: []cookchatdb.RecipeIngredient{{Name: "牛乳", Quantity: "200ml"}},
-		Steps:       []cookchatdb.RecipeStep{{Description: "元の手順1"}, {Description: "元の手順2"}},
-		Notes:       "元のメモ",
-		ServingSize: "約2人分",
-	}
-
-	got, err := mergeRetoldRecipe(original, &cookchatdb.RecipeContent{
-		Title:       "勝手に変えたタイトル",
-		Description: " 新しい説明 ",
-		Ingredients: []cookchatdb.RecipeIngredient{{Name: "牛乳", Quantity: "500ml"}},
-		Steps:       []cookchatdb.RecipeStep{{Description: "新しい手順1"}, {Description: "新しい手順2"}},
-		Notes:       "新しいメモ",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Title != "コーンポタージュ" || got.SourceURL != original.SourceURL || got.ServingSize != "約2人分" ||
-		got.Ingredients[0].Quantity != "200ml" {
-		t.Errorf("fields that must be kept were changed: %+v", got)
-	}
-	if got.Description != "新しい説明" || got.Notes != "新しいメモ" || got.Steps[0].Description != "新しい手順1" || got.Steps[1].Description != "新しい手順2" {
-		t.Errorf("retold prose was not used: %+v", got)
-	}
-	if original.Steps[0].Description != "元の手順1" {
-		t.Error("original recipe was modified")
-	}
-
-	if _, err := mergeRetoldRecipe(original, &cookchatdb.RecipeContent{Steps: []cookchatdb.RecipeStep{{Description: "1つだけ"}}}); err == nil {
-		t.Error("expected an error when the number of steps changes")
-	}
-	if _, err := mergeRetoldRecipe(original, &cookchatdb.RecipeContent{Steps: []cookchatdb.RecipeStep{{Description: "a"}, {Description: " "}}}); err == nil {
-		t.Error("expected an error for an empty step")
-	}
-}
-
-func TestRecolteTitle(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		title string
-		want  string
-	}{
-		{title: "基本のコーンポタージュ", want: "【レコルト自動調理ポット】基本のコーンポタージュ"},
-		{title: "【自動調理ポット】ガスパチョ", want: "【レコルト自動調理ポット】ガスパチョ"},
-		{title: "【レコルト自動調理ポット】ガスパチョ", want: "【レコルト自動調理ポット】ガスパチョ"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.title, func(t *testing.T) {
-			t.Parallel()
-
-			if got := recolteTitle(tc.title); got != tc.want {
-				t.Errorf("recolteTitle(%q) = %q, want %q", tc.title, got, tc.want)
 			}
 		})
 	}

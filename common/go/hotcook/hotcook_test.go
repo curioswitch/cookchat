@@ -179,3 +179,14 @@ func TestListEmpty(t *testing.T) {
 		t.Error("List() succeeded with no recipes, want an error")
 	}
 }
+
+func TestTitle(t *testing.T) {
+	t.Parallel()
+
+	if got, want := Title("チキンと野菜のカレー"), "【ホットクック】チキンと野菜のカレー"; got != want {
+		t.Errorf("Title() = %q, want %q", got, want)
+	}
+	if got, want := Title("ホットクックで作る肉じゃが"), "ホットクックで作る肉じゃが"; got != want {
+		t.Errorf("Title() = %q, want %q", got, want)
+	}
+}

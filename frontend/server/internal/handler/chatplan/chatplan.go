@@ -33,13 +33,14 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/hotcook"
+	"github.com/curioswitch/cookchat/common/recipegen"
+	"github.com/curioswitch/cookchat/common/recolte"
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 	"github.com/curioswitch/cookchat/frontend/server/internal/config"
-	"github.com/curioswitch/cookchat/frontend/server/internal/hotcook"
 	"github.com/curioswitch/cookchat/frontend/server/internal/i18n"
 	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
 	"github.com/curioswitch/cookchat/frontend/server/internal/planhistory"
-	"github.com/curioswitch/cookchat/frontend/server/internal/recolte"
 	tasksapi "github.com/curioswitch/cookchat/tasks/api/go"
 )
 
@@ -559,30 +560,6 @@ func tarosukeRecipeID(url string) string {
 	return slug
 }
 
-// hotcookTitle marks a recipe title as a Hot Cook recipe so it stands out wherever
-// recipes are listed.
-func hotcookTitle(title string) string {
-	return applianceTitle("ホットクック", title)
-}
-
-// applianceTitle marks a recipe title with the appliance it is for, unless the title
-// already names it.
-func applianceTitle(appliance, title string) string {
-	if strings.Contains(title, appliance) {
-		return title
-	}
-	return "【" + appliance + "】" + title
-}
-
-// recolteTitle marks a recipe title as a récolte automatic cooking pot recipe. The brand
-// is included so the recipe is found when searching for either レコルト or 自動調理ポット.
-func recolteTitle(title string) string {
-	if strings.Contains(title, "レコルト") {
-		return title
-	}
-	return "【レコルト" + recolte.ProductName + "】" + strings.TrimPrefix(title, "【"+recolte.ProductName+"】")
-}
-
 // mentionsRecolte returns whether the user has brought up the récolte automatic cooking
 // pot in the chat.
 func mentionsRecolte(messages []cookchatdb.ChatMessage) bool {
@@ -640,53 +617,6 @@ func recolteRecipeID(url string) string {
 		return ""
 	}
 	return id
-}
-
-// retellRecipe has the model retell the description, steps, and notes of a recipe taken
-// from a manufacturer's site, as the crawler does for other sites. Everything else,
-// including ingredients and quantities, is kept from the original.
-func (h *Handler) retellRecipe(ctx context.Context, original *cookchatdb.RecipeContent) (*cookchatdb.RecipeContent, error) {
-	originalJSON, err := json.Marshal(original)
-	if err != nil {
-		return nil, fmt.Errorf("chatplan: marshalling recipe to retell: %w", err)
-	}
-	res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", genai.Text(string(originalJSON)), &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(llm.RetellApplianceRecipePrompt(), genai.RoleModel),
-		ResponseMIMEType:  "application/json",
-		ResponseSchema:    cookchatdb.RecipeContentSchema,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("chatplan: retelling recipe: %w", err)
-	}
-	var retold cookchatdb.RecipeContent
-	if err := json.Unmarshal([]byte(res.Text()), &retold); err != nil {
-		return nil, fmt.Errorf("chatplan: unmarshalling retold recipe: %w", err)
-	}
-	return mergeRetoldRecipe(original, &retold)
-}
-
-// mergeRetoldRecipe takes only the retold prose from retold, so that the model cannot
-// change the title, ingredients, or number of steps.
-func mergeRetoldRecipe(original, retold *cookchatdb.RecipeContent) (*cookchatdb.RecipeContent, error) {
-	if len(retold.Steps) != len(original.Steps) {
-		return nil, fmt.Errorf("chatplan: retold recipe has %d steps, want %d", len(retold.Steps), len(original.Steps))
-	}
-	merged := *original
-	merged.Steps = make([]cookchatdb.RecipeStep, len(original.Steps))
-	for i, step := range retold.Steps {
-		description := strings.TrimSpace(step.Description)
-		if description == "" {
-			return nil, fmt.Errorf("chatplan: retold recipe has an empty step %d", i)
-		}
-		merged.Steps[i] = cookchatdb.RecipeStep{Description: description, ImageURL: original.Steps[i].ImageURL}
-	}
-	if description := strings.TrimSpace(retold.Description); description != "" {
-		merged.Description = description
-	}
-	if original.Notes != "" && strings.TrimSpace(retold.Notes) != "" {
-		merged.Notes = strings.TrimSpace(retold.Notes)
-	}
-	return &merged, nil
 }
 
 // hotcookRecipeID returns the recipe code from a COCORO KITCHEN Hot Cook recipe URL,
@@ -759,7 +689,7 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.Source = cookchatdb.RecipeSourceTarosuke
 					recipe.SourceID = tarosukeRecipeID(url)
 					docID = "tarosuke-" + recipe.SourceID
-					recipe.Content.Title = hotcookTitle(recipe.Content.Title)
+					recipe.Content.Title = hotcook.Title(recipe.Content.Title)
 				case strings.HasPrefix(url, "https://cookpad.com/recipe/"):
 					recipe.Source = cookchatdb.RecipeSourceCookpad
 					recipe.SourceID = url[len("https://cookpad.com/recipe/"):]
@@ -785,7 +715,7 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.SourceID = ""
 					docID = "chatplan-" + recipeID
 				} else {
-					official.Title = hotcookTitle(official.Title)
+					official.Title = hotcook.Title(official.Title)
 					official.Description = content.Description
 					recipe.Content = *official
 					recipe.LanguageCode = string(cookchatdb.LanguageCodeJa)
@@ -796,7 +726,7 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 				// allow copying its text, so the official recipe is retold before saving.
 				official, err := h.recolte.Recipe(ctx, recipe.SourceID)
 				if err == nil {
-					official, err = h.retellRecipe(ctx, official)
+					official, err = recipegen.RetellApplianceRecipe(ctx, h.genAI, official)
 				}
 				if err != nil {
 					slog.WarnContext(ctx, "chatplan: could not load official automatic cooking pot recipe, saving as AI recipe", "id", recipe.SourceID, "error", err)
@@ -804,7 +734,7 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.SourceID = ""
 					docID = "chatplan-" + recipeID
 				} else {
-					official.Title = recolteTitle(official.Title)
+					official.Title = recolte.Title(official.Title)
 					recipe.Content = *official
 					recipe.LanguageCode = string(cookchatdb.LanguageCodeJa)
 				}

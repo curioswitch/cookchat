@@ -86,7 +86,15 @@ func (h *Handler) ListRecipes(ctx context.Context, req *frontendapi.ListRecipesR
 		q = q.WhereEntity(firestore.PropertyFilter{
 			Path:     "source",
 			Operator: "not-in",
-			Value:    []any{cookchatdb.RecipeSourceAI, cookchatdb.RecipeSourceUser},
+			// Appliance recipes are only useful to users who own the appliance, so they
+			// are left out of browsing and recommendations. Search still finds them.
+			Value: []any{
+				cookchatdb.RecipeSourceAI,
+				cookchatdb.RecipeSourceUser,
+				cookchatdb.RecipeSourceHotcook,
+				cookchatdb.RecipeSourceTarosuke,
+				cookchatdb.RecipeSourceRecolte,
+			},
 		})
 		if lid := req.GetPagination().GetLastId(); lid != "" {
 			q = q.Where("id", ">", lid)
