@@ -120,3 +120,26 @@ func TestMentionsHotcook(t *testing.T) {
 		})
 	}
 }
+
+func TestHotcookTitle(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		title string
+		want  string
+	}{
+		{title: "チキンと野菜のカレー（無水カレー）", want: "【ホットクック】チキンと野菜のカレー（無水カレー）"},
+		{title: "[1人分]きんぴら(もっとクック専用)", want: "【ホットクック】[1人分]きんぴら(もっとクック専用)"},
+		{title: "【ホットクック】おでん", want: "【ホットクック】おでん"},
+		{title: "ホットクックで作る肉じゃが", want: "ホットクックで作る肉じゃが"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.title, func(t *testing.T) {
+			t.Parallel()
+
+			if got := hotcookTitle(tc.title); got != tc.want {
+				t.Errorf("hotcookTitle(%q) = %q, want %q", tc.title, got, tc.want)
+			}
+		})
+	}
+}

@@ -531,6 +531,15 @@ func (h *Handler) hotcookRecipes(ctx context.Context, messages []cookchatdb.Chat
 	return res
 }
 
+// hotcookTitle marks a recipe title as a Hot Cook recipe so it stands out wherever
+// recipes are listed.
+func hotcookTitle(title string) string {
+	if strings.Contains(title, "ホットクック") {
+		return title
+	}
+	return "【ホットクック】" + title
+}
+
 // hotcookRecipeID returns the recipe code from a COCORO KITCHEN Hot Cook recipe URL,
 // which looks like https://cocoroplus.jp.sharp/kitchen/recipe/hotcook/KN-HW16E/R4007.
 // The same recipe is published under each model that supports it, so the model is
@@ -618,6 +627,7 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.SourceID = ""
 					docID = "chatplan-" + recipeID
 				} else {
+					official.Title = hotcookTitle(official.Title)
 					official.Description = content.Description
 					recipe.Content = *official
 					recipe.LanguageCode = string(cookchatdb.LanguageCodeJa)
