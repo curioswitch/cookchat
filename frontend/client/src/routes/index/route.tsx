@@ -7,15 +7,23 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useFrontendQueries } from "../../hooks/rpc";
 import { m } from "../../paraglide/messages";
 
+import { type Appliance, searchQuery } from "./-searchQuery";
+
 export const Route = createFileRoute("/")({
   component: Page,
 });
 
 function Page() {
   const [rawQuery, setRawQuery] = useState("");
-  const [query] = useDebouncedValue(rawQuery, {
+  const [debouncedQuery] = useDebouncedValue(rawQuery, {
     wait: 500,
   });
+  const [appliance, setAppliance] = useState<Appliance | null>(null);
+  const query = searchQuery(debouncedQuery, appliance);
+  const appliances: { id: Appliance; label: string }[] = [
+    { id: "hotcook", label: m.home_filter_hotcook() },
+    { id: "recolte", label: m.home_filter_recolte() },
+  ];
   const onQueryChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       setRawQuery(e.target.value);
@@ -65,6 +73,23 @@ function Page() {
         value={rawQuery}
         onChange={onQueryChange}
       />
+      <div className="mt-3 flex flex-wrap gap-2">
+        {appliances.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={appliance === id}
+            onClick={() => setAppliance(appliance === id ? null : id)}
+            className={`rounded-full border border-yellow-400 px-4 py-1.5 text-sm font-medium ${
+              appliance === id
+                ? "bg-yellow-400 text-white"
+                : "bg-white text-yellow-800 hover:bg-yellow-50"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
       {isPending && <div className="mt-4">{m.common_loading()}</div>}
 
