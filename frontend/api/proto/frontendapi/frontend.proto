@@ -84,6 +84,8 @@ enum RecipeSource {
   RECIPE_SOURCE_HOTCOOK = 7;
   // Sharp Hot Cook recipe from tarosuke.jp.
   RECIPE_SOURCE_TAROSUKE = 8;
+  // récolte automatic cooking pot recipe from recolte-jp.com.
+  RECIPE_SOURCE_RECOLTE = 9;
 }
 
 // The status of a recipe.

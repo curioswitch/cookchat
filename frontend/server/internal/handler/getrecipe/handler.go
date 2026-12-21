@@ -120,6 +120,8 @@ func recipeSourceToProto(src cookchatdb.RecipeSource) frontendapi.RecipeSource {
 		return frontendapi.RecipeSource_RECIPE_SOURCE_HOTCOOK
 	case cookchatdb.RecipeSourceTarosuke:
 		return frontendapi.RecipeSource_RECIPE_SOURCE_TAROSUKE
+	case cookchatdb.RecipeSourceRecolte:
+		return frontendapi.RecipeSource_RECIPE_SOURCE_RECOLTE
 	case cookchatdb.RecipeSourceJHF:
 		return frontendapi.RecipeSource_RECIPE_SOURCE_JHF
 	case cookchatdb.RecipeSourceUser, cookchatdb.RecipeSourceAI:

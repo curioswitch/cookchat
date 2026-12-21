@@ -39,6 +39,7 @@ import (
 	"github.com/curioswitch/cookchat/frontend/server/internal/i18n"
 	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
 	"github.com/curioswitch/cookchat/frontend/server/internal/planhistory"
+	"github.com/curioswitch/cookchat/frontend/server/internal/recolte"
 	tasksapi "github.com/curioswitch/cookchat/tasks/api/go"
 )
 
@@ -50,7 +51,8 @@ func NewHandler(genAI *genai.Client, store *firestore.Client, search *discoverye
 		tasks:       tasks,
 		tasksConfig: tasksConfig,
 		filesBucket: filesBucket,
-		hotcook:     hotcook.NewClient(&http.Client{Timeout: hotcookTimeout}),
+		hotcook:     hotcook.NewClient(&http.Client{Timeout: applianceTimeout}),
+		recolte:     recolte.NewClient(&http.Client{Timeout: applianceTimeout}),
 	}
 }
 
@@ -62,12 +64,13 @@ type Handler struct {
 	tasksConfig config.Tasks
 	filesBucket string
 	hotcook     *hotcook.Client
+	recolte     *recolte.Client
 }
 
 const (
 	generatedMealPlanPrefix = "GENERATED MEAL PLAN\n"
 	partialUpdateInterval   = 500 * time.Millisecond
-	hotcookTimeout          = 20 * time.Second
+	applianceTimeout        = 20 * time.Second
 )
 
 type chatPlanGeneration struct {
@@ -216,6 +219,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 	}
 
 	hotcookRecipes := h.hotcookRecipes(ctx, chat.Messages)
+	recolteRecipes := h.recolteRecipes(ctx, chat.Messages)
 
 	// Save so if user refreshes during the slow chat call we can continue in a pending state.
 	chat.Messages = append(chat.Messages, cookchatdb.ChatMessage{
@@ -254,7 +258,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		urls := make(map[string]struct{})
 		receivedText := false
 		stream := h.genAI.Models.GenerateContentStream(ctx, "gemini-4-hydrogen", content, &genai.GenerateContentConfig{
-			SystemInstruction: genai.NewContentFromText(llm.ChatPlanPrompt(strings.Join(recentRecipes, ", "), user.PlanPrompt, hotcookRecipes), genai.RoleModel),
+			SystemInstruction: genai.NewContentFromText(llm.ChatPlanPrompt(strings.Join(recentRecipes, ", "), user.PlanPrompt, hotcookRecipes, recolteRecipes), genai.RoleModel),
 			ThinkingConfig: &genai.ThinkingConfig{
 				ThinkingLevel: genai.ThinkingLevelLow,
 			},
@@ -558,10 +562,122 @@ func tarosukeRecipeID(url string) string {
 // hotcookTitle marks a recipe title as a Hot Cook recipe so it stands out wherever
 // recipes are listed.
 func hotcookTitle(title string) string {
-	if strings.Contains(title, "ホットクック") {
+	return applianceTitle("ホットクック", title)
+}
+
+// applianceTitle marks a recipe title with the appliance it is for, unless the title
+// already names it.
+func applianceTitle(appliance, title string) string {
+	if strings.Contains(title, appliance) {
 		return title
 	}
-	return "【ホットクック】" + title
+	return "【" + appliance + "】" + title
+}
+
+// mentionsRecolte returns whether the user has brought up the récolte automatic cooking
+// pot in the chat.
+func mentionsRecolte(messages []cookchatdb.ChatMessage) bool {
+	for _, message := range messages {
+		if message.Role != cookchatdb.ChatRoleUser {
+			continue
+		}
+		content := strings.ToLower(message.Content)
+		for _, keyword := range []string{"自動調理ポット", "レコルト", "recolte", "récolte", "automatic cooking pot"} {
+			if strings.Contains(content, keyword) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// recolteRecipes returns the automatic cooking pot recipes to offer in the chat. The
+// official list is only loaded once the user asks for them.
+func (h *Handler) recolteRecipes(ctx context.Context, messages []cookchatdb.ChatMessage) llm.RecolteRecipes {
+	if !mentionsRecolte(messages) {
+		return llm.RecolteRecipes{}
+	}
+	res := llm.RecolteRecipes{
+		Requested: true,
+		URLPrefix: recolte.SiteURL + "/recipe/",
+	}
+	recipes, err := h.recolte.List(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "chatplan: could not load automatic cooking pot recipe list", "error", err)
+		return res
+	}
+	var list strings.Builder
+	for _, recipe := range recipes {
+		list.WriteString(recipe.ID)
+		list.WriteString(": ")
+		list.WriteString(recipe.Title)
+		list.WriteString("\n")
+	}
+	res.Recipes = list.String()
+	return res
+}
+
+// recolteRecipeID returns the recipe ID from a récolte recipe URL, which looks like
+// https://recolte-jp.com/recipe/23703/. It returns an empty string if the URL is not
+// such a recipe URL.
+func recolteRecipeID(url string) string {
+	rest, ok := strings.CutPrefix(url, "https://recolte-jp.com/recipe/")
+	if !ok {
+		return ""
+	}
+	rest, _, _ = strings.Cut(rest, "?")
+	id := strings.TrimSuffix(rest, "/")
+	if id == "" || strings.ContainsFunc(id, func(r rune) bool { return r < '0' || r > '9' }) {
+		return ""
+	}
+	return id
+}
+
+// retellRecipe has the model retell the description, steps, and notes of a recipe taken
+// from a manufacturer's site, as the crawler does for other sites. Everything else,
+// including ingredients and quantities, is kept from the original.
+func (h *Handler) retellRecipe(ctx context.Context, original *cookchatdb.RecipeContent) (*cookchatdb.RecipeContent, error) {
+	originalJSON, err := json.Marshal(original)
+	if err != nil {
+		return nil, fmt.Errorf("chatplan: marshalling recipe to retell: %w", err)
+	}
+	res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", genai.Text(string(originalJSON)), &genai.GenerateContentConfig{
+		SystemInstruction: genai.NewContentFromText(llm.RetellApplianceRecipePrompt(), genai.RoleModel),
+		ResponseMIMEType:  "application/json",
+		ResponseSchema:    cookchatdb.RecipeContentSchema,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("chatplan: retelling recipe: %w", err)
+	}
+	var retold cookchatdb.RecipeContent
+	if err := json.Unmarshal([]byte(res.Text()), &retold); err != nil {
+		return nil, fmt.Errorf("chatplan: unmarshalling retold recipe: %w", err)
+	}
+	return mergeRetoldRecipe(original, &retold)
+}
+
+// mergeRetoldRecipe takes only the retold prose from retold, so that the model cannot
+// change the title, ingredients, or number of steps.
+func mergeRetoldRecipe(original, retold *cookchatdb.RecipeContent) (*cookchatdb.RecipeContent, error) {
+	if len(retold.Steps) != len(original.Steps) {
+		return nil, fmt.Errorf("chatplan: retold recipe has %d steps, want %d", len(retold.Steps), len(original.Steps))
+	}
+	merged := *original
+	merged.Steps = make([]cookchatdb.RecipeStep, len(original.Steps))
+	for i, step := range retold.Steps {
+		description := strings.TrimSpace(step.Description)
+		if description == "" {
+			return nil, fmt.Errorf("chatplan: retold recipe has an empty step %d", i)
+		}
+		merged.Steps[i] = cookchatdb.RecipeStep{Description: description, ImageURL: original.Steps[i].ImageURL}
+	}
+	if description := strings.TrimSpace(retold.Description); description != "" {
+		merged.Description = description
+	}
+	if original.Notes != "" && strings.TrimSpace(retold.Notes) != "" {
+		merged.Notes = strings.TrimSpace(retold.Notes)
+	}
+	return &merged, nil
 }
 
 // hotcookRecipeID returns the recipe code from a COCORO KITCHEN Hot Cook recipe URL,
@@ -622,6 +738,10 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.Source = cookchatdb.RecipeSourceSirogohan
 					recipe.SourceID = sirogohanRecipeID(url)
 					docID = "sirogohan-" + recipe.SourceID
+				case recolteRecipeID(url) != "":
+					recipe.Source = cookchatdb.RecipeSourceRecolte
+					recipe.SourceID = recolteRecipeID(url)
+					docID = "recolte-" + recipe.SourceID
 				case hotcookRecipeID(url) != "":
 					recipe.Source = cookchatdb.RecipeSourceHotcook
 					recipe.SourceID = hotcookRecipeID(url)
@@ -662,6 +782,25 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.LanguageCode = string(cookchatdb.LanguageCodeJa)
 				}
 			}
+			if recipe.Source == cookchatdb.RecipeSourceRecolte {
+				// As with the Hot Cook, the model only picks the recipe. The site does not
+				// allow copying its text, so the official recipe is retold before saving.
+				official, err := h.recolte.Recipe(ctx, recipe.SourceID)
+				if err == nil {
+					official, err = h.retellRecipe(ctx, official)
+				}
+				if err != nil {
+					slog.WarnContext(ctx, "chatplan: could not load official automatic cooking pot recipe, saving as AI recipe", "id", recipe.SourceID, "error", err)
+					recipe.Source = cookchatdb.RecipeSourceAI
+					recipe.SourceID = ""
+					docID = "chatplan-" + recipeID
+				} else {
+					official.Title = applianceTitle(recolte.ProductName, official.Title)
+					recipe.Content = *official
+					recipe.LanguageCode = string(cookchatdb.LanguageCodeJa)
+				}
+			}
+
 			rDoc := h.store.Collection("recipes").Doc(docID)
 			if _, err := rDoc.Create(ctx, recipe); err != nil {
 				return fmt.Errorf("chatplan: saving recipe %q: %w", recipe.ID, err)

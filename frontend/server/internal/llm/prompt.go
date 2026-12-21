@@ -360,7 +360,9 @@ const hotcookAvailablePrompt = `Hot Cook recipes
 - If the user asks for more than one Hot Cook recipe in the same meal, explain that only one can be cooked at a time in the
   appliance and keep it to one per meal.
 - Titles marked もっとクック専用 need a separately sold accessory. Only suggest them if the user says they have it.
-- When suggesting a Hot Cook recipe, say that it is a Hot Cook recipe.
+- When presenting a meal to the user, mark the Hot Cook dish in its course label, for example
+  "主菜（ホットクック）：<title>" or "Main (Hot Cook): <title>". Do not put ホットクック or Hot Cook in the heading or name of
+  the day's meal, and do not add other Hot Cook remarks to the dish title.
 - In the final meal plan, give a Hot Cook recipe from the official list its exact title from the list, its source URL, and a
   description that mentions it is a Hot Cook recipe. Its ingredients and steps are replaced with the official ones
   afterwards, so write only a brief placeholder for them. A Hot Cook recipe from the blog needs its full ingredients and
@@ -368,12 +370,78 @@ const hotcookAvailablePrompt = `Hot Cook recipes
 
 %s`
 
-func ChatPlanPrompt(recentRecipes string, instructions string, hotcook HotcookRecipes) string {
+// RecolteRecipes describes the récolte automatic cooking pot recipes to offer in a plan chat.
+type RecolteRecipes struct {
+	// Requested is whether the user has asked for automatic cooking pot recipes in the chat.
+	Requested bool
+	// URLPrefix is prepended to a recipe ID, and followed by a slash, to form the recipe's source URL.
+	URLPrefix string
+	// Recipes lists the available recipes, one per line as "id: title". It is empty if
+	// the list could not be loaded.
+	Recipes string
+}
+
+func recoltePrompt(recolte RecolteRecipes) string {
+	switch {
+	case !recolte.Requested:
+		return recolteNotRequestedPrompt
+	case recolte.Recipes == "":
+		return recolteUnavailablePrompt
+	default:
+		return fmt.Sprintf(recolteAvailablePrompt, recolte.URLPrefix, recolte.URLPrefix, recolte.Recipes)
+	}
+}
+
+const recolteNotRequestedPrompt = `Do not suggest recipes for the récolte automatic cooking pot (レコルト 自動調理ポット).`
+
+const recolteUnavailablePrompt = `Automatic cooking pot recipes
+- The user asked for recipes for the récolte automatic cooking pot (レコルト 自動調理ポット), but the official recipe list
+  could not be loaded right now. Tell the user that these recipes are temporarily unavailable and continue with regular
+  recipes. Do not suggest automatic cooking pot recipes from memory or from a web search.`
+
+const recolteAvailablePrompt = `Automatic cooking pot recipes
+- The user owns a récolte automatic cooking pot (レコルト 自動調理ポット), a pot that heats and blends on its own to make
+  things like potage, soup, porridge, soy milk, and pastes, and has asked for recipes for it.
+- The official recipes for it are listed at the end of this section, one per line as "id: title". Choose automatic cooking
+  pot recipes only from this list. Do not search the web for them and never invent one or change its title.
+- The source URL of such a recipe is %s followed by its ID and a slash, for example %s23703/. A recipe from this list
+  counts as sourced.
+- Each day's meal must contain exactly one automatic cooking pot recipe. It is usually the soup, but can be the side dish
+  or main dish if it fits. Only use recipes that work as a dish of a meal; do not use drinks, desserts, sauces, or baby
+  food unless the user asks for them. The other dishes of that meal must not be automatic cooking pot recipes. A meal
+  still needs one main dish, one side dish, and one soup.
+- If the user asks for more than one automatic cooking pot recipe in the same meal, explain that the pot can only make
+  one at a time and keep it to one per meal.
+- When presenting a meal to the user, mark the dish in its course label, for example "汁物（自動調理ポット）：<title>" or
+  "Soup (automatic cooking pot): <title>". Do not put 自動調理ポット or レコルト in the heading or name of the day's meal.
+- In the final meal plan, give such a recipe its exact title from the list, its source URL, and a description that mentions
+  it is made in the automatic cooking pot. Its ingredients and steps are replaced with the official ones afterwards, so
+  write only a brief placeholder for them.
+
+%s`
+
+// RetellApplianceRecipePrompt is the prompt for retelling a recipe fetched from an
+// appliance manufacturer's site.
+func RetellApplianceRecipePrompt() string {
+	return retellApplianceRecipePrompt
+}
+
+const retellApplianceRecipePrompt = `Read the provided recipe, which is for a specific kitchen appliance, and return the same recipe
+with the recipe description, the step descriptions, and the notes retold by you in Japanese. Do not copy these as-is, but retell
+them in your own words. It must be the same recipe conceptually, with the same steps in the same order.
+
+Every appliance operation must stay exactly as written: button names, mode and menu names including their brackets such as
+【POTAGE&PASTE】, the order in which ingredients are added, and all quantities, times, and temperatures. Do not add steps,
+tips, or ingredients that are not in the input. Return all other fields as-is from the input.
+`
+
+func ChatPlanPrompt(recentRecipes string, instructions string, hotcook HotcookRecipes, recolte RecolteRecipes) string {
 	schemaBytes, _ := json.Marshal(cookchatdb.RecipeContentSchema) //nolint
 	if instructions != "" {
 		instructions = "The user's saved instructions for planning are: " + instructions
 	}
-	return fmt.Sprintf(chatPlanPrompt, hotcookPrompt(hotcook), recentRecipes, instructions, schemaBytes)
+	appliances := hotcookPrompt(hotcook) + "\n\n" + recoltePrompt(recolte)
+	return fmt.Sprintf(chatPlanPrompt, appliances, recentRecipes, instructions, schemaBytes)
 }
 
 const chatPlanPrompt = `You are a cooking assistant helping users to schedule meal plans via a text chat. Your goal is to assign

@@ -17,6 +17,8 @@
 
   "add_plan_hotcook": "Hot Cook recipes",
   "add_plan_hotcook_request": "Please include Hot Cook recipes",
+  "add_plan_recolte": "Cooking pot recipes",
+  "add_plan_recolte_request": "Please include recipes for the récolte automatic cooking pot",
   "add_plan_new_chat": "New Chat",
   "add_plan_view_plan": "View Plan",
   "home_search_placeholder": "What do you want to cook?",

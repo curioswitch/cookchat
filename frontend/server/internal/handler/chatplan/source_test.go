@@ -170,3 +170,110 @@ func TestTarosukeRecipeID(t *testing.T) {
 		})
 	}
 }
+
+func TestRecolteRecipeID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		url  string
+		want string
+	}{
+		{url: "https://recolte-jp.com/recipe/23703/", want: "23703"},
+		{url: "https://recolte-jp.com/recipe/23703", want: "23703"},
+		{url: "https://recolte-jp.com/recipe/23703/?utm_source=x", want: "23703"},
+		{url: "https://recolte-jp.com/recipe/", want: ""},
+		{url: "https://recolte-jp.com/recipe/23703/extra/", want: ""},
+		{url: "https://recolte-jp.com/products/auto-cooking-pot/", want: ""},
+		{url: "https://example.com/recipe/23703/", want: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.url, func(t *testing.T) {
+			t.Parallel()
+
+			if got := recolteRecipeID(tc.url); got != tc.want {
+				t.Errorf("recolteRecipeID(%q) = %q, want %q", tc.url, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestMentionsRecolte(t *testing.T) {
+	t.Parallel()
+
+	user := func(content string) cookchatdb.ChatMessage {
+		return cookchatdb.ChatMessage{Role: cookchatdb.ChatRoleUser, Content: content}
+	}
+	tests := []struct {
+		name     string
+		messages []cookchatdb.ChatMessage
+		want     bool
+	}{
+		{name: "not mentioned", messages: []cookchatdb.ChatMessage{user("ホットクックのレシピを入れてください")}},
+		{name: "product name", messages: []cookchatdb.ChatMessage{user("自動調理ポットのレシピを入れてください")}, want: true},
+		{name: "brand", messages: []cookchatdb.ChatMessage{user("レコルトで作れるスープ")}, want: true},
+		{name: "english", messages: []cookchatdb.ChatMessage{user("Use my Recolte pot")}, want: true},
+		{name: "assistant only", messages: []cookchatdb.ChatMessage{{Role: cookchatdb.ChatRoleAssistant, Content: "レコルトは使いますか"}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := mentionsRecolte(tc.messages); got != tc.want {
+				t.Errorf("mentionsRecolte() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestApplianceTitle(t *testing.T) {
+	t.Parallel()
+
+	if got, want := applianceTitle("自動調理ポット", "基本のコーンポタージュ"), "【自動調理ポット】基本のコーンポタージュ"; got != want {
+		t.Errorf("applianceTitle() = %q, want %q", got, want)
+	}
+	if got, want := applianceTitle("自動調理ポット", "自動調理ポットで作る豆乳"), "自動調理ポットで作る豆乳"; got != want {
+		t.Errorf("applianceTitle() = %q, want %q", got, want)
+	}
+}
+
+func TestMergeRetoldRecipe(t *testing.T) {
+	t.Parallel()
+
+	original := &cookchatdb.RecipeContent{
+		SourceURL:   "https://recolte-jp.com/recipe/1/",
+		Title:       "コーンポタージュ",
+		Description: "元の説明",
+		Ingredients: []cookchatdb.RecipeIngredient{{Name: "牛乳", Quantity: "200ml"}},
+		Steps:       []cookchatdb.RecipeStep{{Description: "元の手順1"}, {Description: "元の手順2"}},
+		Notes:       "元のメモ",
+		ServingSize: "約2人分",
+	}
+
+	got, err := mergeRetoldRecipe(original, &cookchatdb.RecipeContent{
+		Title:       "勝手に変えたタイトル",
+		Description: " 新しい説明 ",
+		Ingredients: []cookchatdb.RecipeIngredient{{Name: "牛乳", Quantity: "500ml"}},
+		Steps:       []cookchatdb.RecipeStep{{Description: "新しい手順1"}, {Description: "新しい手順2"}},
+		Notes:       "新しいメモ",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "コーンポタージュ" || got.SourceURL != original.SourceURL || got.ServingSize != "約2人分" ||
+		got.Ingredients[0].Quantity != "200ml" {
+		t.Errorf("fields that must be kept were changed: %+v", got)
+	}
+	if got.Description != "新しい説明" || got.Notes != "新しいメモ" || got.Steps[0].Description != "新しい手順1" || got.Steps[1].Description != "新しい手順2" {
+		t.Errorf("retold prose was not used: %+v", got)
+	}
+	if original.Steps[0].Description != "元の手順1" {
+		t.Error("original recipe was modified")
+	}
+
+	if _, err := mergeRetoldRecipe(original, &cookchatdb.RecipeContent{Steps: []cookchatdb.RecipeStep{{Description: "1つだけ"}}}); err == nil {
+		t.Error("expected an error when the number of steps changes")
+	}
+	if _, err := mergeRetoldRecipe(original, &cookchatdb.RecipeContent{Steps: []cookchatdb.RecipeStep{{Description: "a"}, {Description: " "}}}); err == nil {
+		t.Error("expected an error for an empty step")
+	}
+}

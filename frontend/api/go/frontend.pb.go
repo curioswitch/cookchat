@@ -158,6 +158,8 @@ const (
 	RecipeSource_RECIPE_SOURCE_HOTCOOK RecipeSource = 7
 	// Sharp Hot Cook recipe from tarosuke.jp.
 	RecipeSource_RECIPE_SOURCE_TAROSUKE RecipeSource = 8
+	// récolte automatic cooking pot recipe from recolte-jp.com.
+	RecipeSource_RECIPE_SOURCE_RECOLTE RecipeSource = 9
 )
 
 // Enum value maps for RecipeSource.
@@ -172,6 +174,7 @@ var (
 		6: "RECIPE_SOURCE_SIROGOHAN",
 		7: "RECIPE_SOURCE_HOTCOOK",
 		8: "RECIPE_SOURCE_TAROSUKE",
+		9: "RECIPE_SOURCE_RECOLTE",
 	}
 	RecipeSource_value = map[string]int32{
 		"RECIPE_SOURCE_UNSPECIFIED":    0,
@@ -183,6 +186,7 @@ var (
 		"RECIPE_SOURCE_SIROGOHAN":      6,
 		"RECIPE_SOURCE_HOTCOOK":        7,
 		"RECIPE_SOURCE_TAROSUKE":       8,
+		"RECIPE_SOURCE_RECOLTE":        9,
 	}
 )
 
@@ -3445,7 +3449,7 @@ const file_frontendapi_frontend_proto_rawDesc = "" +
 	"\x14RECIPE_GENRE_WESTERN\x10\x03\x12\x17\n" +
 	"\x13RECIPE_GENRE_KOREAN\x10\x04\x12\x18\n" +
 	"\x14RECIPE_GENRE_ITALIAN\x10\x05\x12\x17\n" +
-	"\x13RECIPE_GENRE_ETHNIC\x10\x06*\x95\x02\n" +
+	"\x13RECIPE_GENRE_ETHNIC\x10\x06*\xb0\x02\n" +
 	"\fRecipeSource\x12\x1d\n" +
 	"\x19RECIPE_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15RECIPE_SOURCE_COOKPAD\x10\x01\x12\x1d\n" +
@@ -3455,7 +3459,8 @@ const file_frontendapi_frontend_proto_rawDesc = "" +
 	"\x1bRECIPE_SOURCE_KYOUNO_RYOURI\x10\x05\x12\x1b\n" +
 	"\x17RECIPE_SOURCE_SIROGOHAN\x10\x06\x12\x19\n" +
 	"\x15RECIPE_SOURCE_HOTCOOK\x10\a\x12\x1a\n" +
-	"\x16RECIPE_SOURCE_TAROSUKE\x10\b*e\n" +
+	"\x16RECIPE_SOURCE_TAROSUKE\x10\b\x12\x19\n" +
+	"\x15RECIPE_SOURCE_RECOLTE\x10\t*e\n" +
 	"\fRecipeStatus\x12\x1d\n" +
 	"\x19RECIPE_STATUS_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18RECIPE_STATUS_PROCESSING\x10\x01\x12\x18\n" +

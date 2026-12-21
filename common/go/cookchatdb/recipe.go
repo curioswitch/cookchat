@@ -26,6 +26,8 @@ const (
 	RecipeSourceHotcook RecipeSource = "hotcook"
 	// RecipeSourceTarosuke is the source for Hot Cook recipes from tarosuke.jp.
 	RecipeSourceTarosuke RecipeSource = "tarosuke"
+	// RecipeSourceRecolte is the source for récolte automatic cooking pot recipes.
+	RecipeSourceRecolte RecipeSource = "recolte"
 	// RecipeSourceJHF is the source for recipes from the Japan Heart Foundation.
 	RecipeSourceJHF RecipeSource = "jhf"
 	// RecipeSourceUser is the source for user-submitted recipes.

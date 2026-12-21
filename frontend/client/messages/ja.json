@@ -17,6 +17,8 @@
 
   "add_plan_hotcook": "ホットクックのレシピ",
   "add_plan_hotcook_request": "ホットクックのレシピを入れてください",
+  "add_plan_recolte": "自動調理ポットのレシピ",
+  "add_plan_recolte_request": "レコルトの自動調理ポットのレシピを入れてください",
   "add_plan_new_chat": "新しい献立",
   "add_plan_view_plan": "献立を見る",
   "home_search_placeholder": "つくりたい料理は？",
