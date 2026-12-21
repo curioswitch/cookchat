@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"strconv"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 	"github.com/curioswitch/cookchat/frontend/server/internal/config"
 	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
+	"github.com/curioswitch/cookchat/frontend/server/internal/planhistory"
 	tasksapi "github.com/curioswitch/cookchat/tasks/api/go"
 )
 
@@ -46,6 +48,11 @@ type Handler struct {
 	tasksConfig config.Tasks
 }
 
+// recentRecipesInput tells the model which recipes the user has recently planned.
+type recentRecipesInput struct {
+	RecentRecipes []planhistory.Recipe `json:"recentRecipes"`
+}
+
 func (h *Handler) GeneratePlan(ctx context.Context, req *frontendapi.GeneratePlanRequest) (*frontendapi.GeneratePlanResponse, error) {
 	recipeDocs := h.store.Collection("recipes").Query.Select("id", "title", "description", "ingredients", "additionalIngredients", "notes").
 		WhereEntity(firestore.PropertyFilter{
@@ -62,18 +69,42 @@ func (h *Handler) GeneratePlan(ctx context.Context, req *frontendapi.GeneratePla
 	}
 	content = append(content, genai.NewContentFromText(string(reqJSONBytes), genai.RoleUser))
 
+	userID := firebaseauth.TokenFromContext(ctx).UID
+
+	recent, err := planhistory.RecentRecipes(ctx, h.store, userID, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("generateplan: getting recent recipes: %w", err)
+	}
+	if len(recent) > 0 {
+		recentJSON, err := json.Marshal(recentRecipesInput{RecentRecipes: recent})
+		if err != nil {
+			return nil, fmt.Errorf("generateplan: marshalling recent recipes to JSON: %w", err)
+		}
+		content = append(content, genai.NewContentFromText(string(recentJSON), genai.RoleUser))
+	}
+
+	var candidates []*genai.Content
 	for {
 		doc, err := recipeDocs.Next()
 		if errors.Is(err, iterator.Done) {
 			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("generateplan: fetching recipe documents: %w", err)
 		}
 
 		recipeJSON, err := json.Marshal(doc.Data())
 		if err != nil {
 			return nil, fmt.Errorf("generateplan: marshalling recipe document to JSON: %w", err)
 		}
-		content = append(content, genai.NewContentFromText(string(recipeJSON), genai.RoleUser))
+		candidates = append(candidates, genai.NewContentFromText(string(recipeJSON), genai.RoleUser))
 	}
+	// The model favors recipes early in the list, so a fixed order keeps producing
+	// the same plans.
+	rand.Shuffle(len(candidates), func(i, j int) { //nolint:gosec // Not security sensitive.
+		candidates[i], candidates[j] = candidates[j], candidates[i]
+	})
+	content = append(content, candidates...)
 
 	res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", content, &genai.GenerateContentConfig{
 		SystemInstruction: genai.NewContentFromText(llm.GeneratePlanPrompt(), genai.RoleModel),
@@ -111,8 +142,6 @@ func (h *Handler) GeneratePlan(ctx context.Context, req *frontendapi.GeneratePla
 	if len(plans) != int(req.GetNumDays()) {
 		return nil, fmt.Errorf("generateplan: unexpected number of days in plan: got %d, want %d", len(plans), req.GetNumDays())
 	}
-
-	userID := firebaseauth.TokenFromContext(ctx).UID
 
 	if err := h.store.RunTransaction(ctx, func(_ context.Context, t *firestore.Transaction) error {
 		plansCol := h.store.Collection("users").Doc(userID).Collection("plans")

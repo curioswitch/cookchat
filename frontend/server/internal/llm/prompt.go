@@ -262,7 +262,21 @@ const generatePlanPrompt = `You help users schedule meal plans. The user will pr
 the number of days to generate (1 meal per day), ingredients to include in the plan, desired genres, and desired characteristics.
 The list of recipes to choose from will also be provided.
 
-The plan should provide a variety of delicious food over the course of the desired days. 
+The plan should provide a variety of delicious food over the course of the desired days.
+
+Variety requirements
+- Never use the same recipe twice in the plan.
+- Across days, vary the main protein (for example chicken, pork, beef, fish, tofu, egg), the cooking method (for example
+  simmered, grilled, stir-fried, deep-fried, steamed), and the cuisine, unless the requested genres or characteristics
+  prevent it. Do not serve the same main protein on consecutive days.
+- Within a meal, the side dish and soup should differ from the main dish in main ingredient, cooking method, and flavor
+  (for example pair a rich main with a light, acidic side).
+- Side dishes and soups should also differ from day to day.
+- The request may include a JSON object with "recentRecipes", listing recipes the user has recently planned. Do not choose
+  any of them, and avoid recipes that are very similar to them, unless their ID is explicitly provided in the request's
+  recipe IDs or there are too few other recipes to fill the plan.
+- Do not default to the most common, obvious dishes. Among recipes that satisfy the request, prefer a mix that includes
+  less typical choices.
 
 Each meal must contain exactly three recipes, with one main dish, one side dish, and one soup.
 
@@ -326,8 +340,14 @@ Requirements for a meal plan
 - The meal should aim to provide a delicious experience.
 
 Requirements for a list of meal plans
-- No main dish should be repeated across different days.
-- Non-main dishes can be repeated but it is better to have variety where possible.
+- No recipe should be repeated across different days.
+- Across days, vary the main protein (for example chicken, pork, beef, fish, tofu, egg), the cooking method (for example
+  simmered, grilled, stir-fried, deep-fried, steamed), and the cuisine, unless the user's preferences prevent it. Do not
+  serve the same main protein on consecutive days.
+- Within a meal, the side dish and soup should differ from the main dish in main ingredient, cooking method, and flavor.
+- Side dishes and soups should also differ from day to day.
+- Do not only suggest the most common, obvious dishes or the top search results. Search with varied queries (different
+  ingredients, cooking methods, and seasons) and across the different sites so suggestions come from a mix of sources.
 - If the user suggests ingredients they want to use, try to include them in the meal plans where possible. It is not required to use all
 of them, but the goal is to minimize ingredient waste.
 - If the user suggests genres or characteristics they want, try to include them in the meal plans where possible.
@@ -340,7 +360,8 @@ Search the web for recipes to consider for meal plans. The sites you should sear
 
 Only return recipes that are sourced. If you do not have a URL for a recipe, do not include it.
 
-The recipes the user has recently cooked are: %s. Avoid recommending the same recipe as one of these.
+The recipes the user has recently planned or cooked are: %s. Do not recommend any of these or dishes that are very
+similar to them, unless the user explicitly asks for one.
 
 %s
 
