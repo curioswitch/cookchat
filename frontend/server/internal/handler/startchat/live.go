@@ -9,13 +9,15 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
-	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/live"
-	"github.com/openai/openai-go/v3/option"
+	"github.com/openai/openai-go/v4"
+	"github.com/openai/openai-go/v4/live"
+	"github.com/openai/openai-go/v4/option"
 
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 	"github.com/curioswitch/cookchat/frontend/server/internal/i18n"
 )
+
+const liveModel = live.MediaSessionConfigModelGPTLive1_1
 
 // Session configuration stays on the server. The browser adapter only owns media
 // transport and executes the same navigation callbacks as the Realtime SDK.
@@ -29,7 +31,7 @@ func (h *Handler) startChatLive(ctx context.Context, req *frontendapi.StartChatR
 	}
 	res, err := h.openai.Live.New(ctx, live.LiveNewParams{
 		Session: live.MediaSessionConfigParam{
-			Model: live.MediaSessionConfigModelGPTLive1,
+			Model: liveModel,
 			Client: live.ClientConfigParam{DataChannel: live.DataChannelConfigParam{
 				AllowedClientEvents: live.DataChannelConfigAllowedClientEventsUnionParam{
 					OfArrayOfStrings: []string{"response.item.create", "response.create", "session.close"},
@@ -74,5 +76,5 @@ For the opening request, return the recipe title and a question about how many p
 	if err != nil {
 		return nil, fmt.Errorf("startchat: creating OpenAI Live session: %w", err)
 	}
-	return &frontendapi.StartChatResponse{ChatModel: "gpt-live-1", SdpAnswer: res.Transport.Sdp, SessionId: res.Session.ID}, nil
+	return &frontendapi.StartChatResponse{ChatModel: liveModel, SdpAnswer: res.Transport.Sdp, SessionId: res.Session.ID}, nil
 }
