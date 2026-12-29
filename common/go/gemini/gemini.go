@@ -117,10 +117,10 @@ func GenerateJSON[T any](ctx context.Context, client *Client, prompt string, sch
 // ErrNoImage allows crawlers to keep recipes when the model declines to illustrate them.
 var ErrNoImage = errors.New("gemini: no supported image data")
 
-// GenerateImage requests an inline image for CookChat's image writer.
+// GenerateImage requests an image for CookChat's image writer.
 func GenerateImage(ctx context.Context, client *Client, prompt, input string) (_ *genai.Blob, err error) {
+	// Gemini returns inline data by default and rejects an explicit delivery mode.
 	format := interactions.NewResponseFormat(interactions.ImageResponseFormat{
-		Delivery: interactions.ImageResponseFormatDeliveryInline.ToPointer(),
 		MimeType: interactions.ImageResponseFormatMimeTypeImageJpeg.ToPointer(),
 	})
 	const model = interactions.ModelGeminiNanoBanana3
