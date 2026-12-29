@@ -174,8 +174,11 @@ func TestGenerateImage(t *testing.T) {
 				if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 					t.Fatal(err)
 				}
+				if _, ok := body.Format["delivery"]; ok {
+					t.Error("Gemini rejects explicit image delivery modes")
+				}
 				if body.Model != "gemini-nano-banana-3" || body.Store == nil || *body.Store ||
-					body.Format["type"] != "image" || body.Format["delivery"] != "inline" || body.Format["mime_type"] != "image/jpeg" || body.Config["thinking_level"] != "minimal" {
+					body.Format["type"] != "image" || body.Format["mime_type"] != "image/jpeg" || body.Config["thinking_level"] != "minimal" {
 					t.Errorf("unexpected image request: %+v", body)
 				}
 				return response(200, `{"status":"completed","steps":`+tc.steps+`}`)
