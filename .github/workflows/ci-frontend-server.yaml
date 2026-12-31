@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   ci:
-    uses: curioswitch/go-curiostack/.github/workflows/export-go-server-ci.yaml@ac013ad0379ffb4123e445a8e39c11c2289ab021 # main
+    uses: curioswitch/go-curiostack/.github/workflows/export-go-server-ci.yaml@308fd07dd3ca39aecdb8ec4526985bcec97418f8 # main
     with:
       project_dir: frontend/server
       service: frontend-server
